@@ -58,6 +58,7 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
+from loguru import logger
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -97,6 +98,22 @@ CPCV_EMBARGO_BARS: int = 48
 ENGINE_WARM_UP: int = 260
 POT_USDT: float = 10_000.0
 COST_MULTIPLIERS: tuple[float, ...] = (1.0, 2.0)
+
+
+def quiet_logs(level: str = "ERROR") -> None:
+    """Silence the simulator's per-fill logging for the batch.
+
+    Not cosmetic. The simulator emits a formatted INFO line per fill and
+    the engine one per block; across 24 attempts x 2 cost levels x
+    (headline + 10 CPCV blocks) that is millions of formatted strings,
+    and measured on the smoke run the logging dominated wall time. It
+    also buries the one line per attempt that a human actually reads.
+    ERROR rather than WARNING because the simulator logs every stop-loss
+    fill at WARNING, and a losing setup produces hundreds of those per
+    run — ordinary events here, not warnings.
+    """
+    logger.remove()
+    logger.add(sys.stderr, level=level)
 
 
 class TickSlippageEngine(BacktestEngine):
