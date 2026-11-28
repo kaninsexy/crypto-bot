@@ -561,7 +561,13 @@ class PaperTrading:
 
     # ── Missed-candle replay ──────────────────────────────────────────────────
 
-    def tick_ohlcv_candle(self, high: float, low: float, close: float) -> None:
+    def tick_ohlcv_candle(
+        self,
+        high: float,
+        low: float,
+        close: float,
+        candle_time: Optional[datetime] = None,
+    ) -> None:
         """
         Replay one full candle's price action against the open position.
 
@@ -608,7 +614,7 @@ class PaperTrading:
                                 f"[PAPER] SL triggered (missed candle replay) "
                                 f"@ {pos.stop_loss:.2f} | Panic confirmed"
                             )
-                            self._handle_full_sell(None, pos.stop_loss, "stop_loss", order_type="market")
+                            self._handle_full_sell(None, pos.stop_loss, "stop_loss", order_type="market", candle_time=candle_time)
                             return
                     else:
                         # Wick touched SL but closed above — reset breach count
@@ -619,7 +625,7 @@ class PaperTrading:
                     logger.warning(
                         f"[PAPER] SL triggered (missed candle replay) @ {exit_price:.2f}"
                     )
-                    self._handle_full_sell(None, exit_price, "stop_loss", order_type="market")
+                    self._handle_full_sell(None, exit_price, "stop_loss", order_type="market", candle_time=candle_time)
                     return
             else:
                 pos.sl_breach_count = 0
@@ -632,7 +638,7 @@ class PaperTrading:
                 logger.info(
                     f"[PAPER] TP hit (missed candle replay) @ {exit_price:.2f}"
                 )
-                self._handle_full_sell(None, exit_price, "take_profit")
+                self._handle_full_sell(None, exit_price, "take_profit", candle_time=candle_time)
                 return
 
         # ── Trailing TP check using candle close ──────────────────────────────
@@ -643,7 +649,7 @@ class PaperTrading:
                     f"[PAPER] Trailing TP (missed candle replay): "
                     f"peak={pos.peak_price:.2f} threshold={trail_threshold:.2f} close={close:.2f}"
                 )
-                self._handle_full_sell(None, close, "trailing_tp")
+                self._handle_full_sell(None, close, "trailing_tp", candle_time=candle_time)
                 return
 
         # ── Time exit check ───────────────────────────────────────────────────
@@ -654,7 +660,7 @@ class PaperTrading:
                 logger.info(
                     f"[PAPER] Time exit (missed candle replay) after {held} candles"
                 )
-                self._handle_full_sell(None, close, "time_exit")
+                self._handle_full_sell(None, close, "time_exit", candle_time=candle_time)
 
     # ── Crash recovery ────────────────────────────────────────────────────────
 

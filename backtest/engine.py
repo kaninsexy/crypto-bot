@@ -347,10 +347,21 @@ class BacktestEngine:
             # ── 7. Tick: OHLCV-accurate SL / TP / trail / time-exit ─────────
             # Use the ACTIVE symbol's high/low/close so SL/TP checks fire
             # against the actual price series of the symbol we hold.
+            # `candle_time=ts` closes BK-0007 on the backtest path: without
+            # it, every SL / TP / trailing / time exit reached
+            # `_handle_full_sell` with no timestamp and the resulting
+            # TradeRecord.exit_time fell back to `datetime.now()` — wall
+            # clock, not the bar. `execute_signal` above already threaded
+            # the bar time, so entry_time was right and exit_time was
+            # wrong, which is the shape that made DualMomentum's 44 dev
+            # trades bucket into a single instant. Contract-preserving:
+            # `candle_time` is an optional kwarg and omitting it reproduces
+            # the old behaviour exactly.
             sim.tick_ohlcv_candle(
                 high=active_high,
                 low=active_low,
                 close=active_close,
+                candle_time=ts,
             )
 
             # ── 8. DCA state sync (mirrors main.py logic) ───────────────────

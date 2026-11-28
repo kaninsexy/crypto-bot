@@ -342,9 +342,37 @@ def load_binance_vision_signal_frame(
     `{cache_dir}/_features/{SYM}_{timeframe}_sig.parquet` and reused unless a
     1m month file is newer than the cached frame.  Returns the FULL cached
     range; callers (holdout._build_df) filter to the dev/holdout window.
+
+    SUBSTRATE ROUTING (order-flow lab, 2026-11-28)
+    ----------------------------------------------
+    This function is the fall-through that `holdout._load_substrate_df`
+    reaches for any manifest symbol in the concatenated-ticker form (no
+    "/"), so it is where a NEW such substrate has to be separated from the
+    Phase 4.E spot one.  Symbols carrying the explicit `OF` prefix
+    (`OFBTCUSDT`, `OFETHUSDT`) are the order-flow lab's Binance USDT-M
+    aggTrades substrate and are routed to
+    `data.orderflow_frame.load_orderflow_signal_frame`.
+
+    The prefix is a TAG, not an inference from the symbol's shape.  Phase
+    4.F already established that shape alone cannot tell two substrates
+    apart once they share the ticker form — `BTCUSDT` means the spot 1m
+    cache here and the perp archive behind a `substrate=` note — and that
+    "guessing the substrate is how a trial ends up describing data it did
+    not read".  A distinct key makes the routing explicit at the manifest
+    level, which is why the lab's rows are keyed `OFBTCUSDT` rather than
+    reusing `BTCUSDT`.  Every pre-existing symbol is unaffected: no
+    existing manifest key starts with `OF`.
     """
     # Local imports keep the data package off cache.py's import-time graph
     # (mirrors holdout._load_perp_df's local import of data.okx_perp).
+    from data.orderflow_frame import (
+        is_orderflow_symbol,
+        load_orderflow_signal_frame,
+    )
+
+    if is_orderflow_symbol(symbol):
+        return load_orderflow_signal_frame(symbol, timeframe)
+
     from data.binance_vision import load_klines
     from data.microstructure_features import build_signal_frame
 
