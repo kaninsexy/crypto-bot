@@ -174,6 +174,9 @@ class _OrderFlowSetup(BaseStrategy):
         self.use_filter_f = bool(use_filter_f)
         self.pot_usdt = float(pot_usdt)
 
+        # Armed-but-not-yet-sent setup: detected on bar t, ORDER SENT on
+        # bar t+1. See the class docstring's "one-bar delay" note.
+        self._armed: Optional[tuple[str, float, float]] = None
         # Shadow position state.
         self._pending_dir: Optional[str] = None
         self._pending_stop: float = float("nan")
@@ -195,12 +198,18 @@ class _OrderFlowSetup(BaseStrategy):
     # ── shadow bookkeeping ──────────────────────────────────────────────
 
     def _settle_pending(self, row: pd.Series) -> None:
-        """A BUY emitted last bar fills at THIS bar's open (next-bar fill)."""
+        """A BUY emitted last bar has filled; adopt the shadow position.
+
+        The fill price is the simulator's business and is never used here —
+        the shadow's exits are absolute stop/target LEVELS, and its only
+        other job is counting bars held. `_entry_price` is recorded for
+        diagnostics only.
+        """
         if self._pending_dir is None:
             return
         self._in_position = True
         self._dir = self._pending_dir
-        self._entry_price = float(row["open"])
+        self._entry_price = float(row["close"])
         self._stop = self._pending_stop
         self._target = self._pending_target
         self._bars_held = 0
@@ -303,10 +312,33 @@ class _OrderFlowSetup(BaseStrategy):
         if self._pending_dir is not None:
             return self.hold(price, "entry pending fill")
 
-        found = self._entry(df)
-        if found is None:
-            return self.hold(price, "no setup")
-        direction, stop, target = found
+        # THE ONE-BAR DELAY. A setup detected on bar t is ARMED, and the
+        # order is sent on bar t+1 using the stop/target computed from
+        # bar t's information. The decision therefore uses only bars <= t
+        # while the fill happens a bar later, which is the whole point of
+        # a next-bar fill.
+        #
+        # Why not the engine's own `next_candle_fill=True`: that branch
+        # (backtest/engine.py) bypasses `_apply_slippage` entirely and
+        # hardcodes `next_open * (1.0 + self.slippage_market)`. It would
+        # therefore ignore this lab's tick-denominated, direction-aware
+        # slippage override AND apply `1.0 + slip` to a short entry, which
+        # is a FAVOURABLE fill for a short (BK-0021). Arming here routes
+        # every fill through code this lab controls.
+        #
+        # The cost is that the fill is the next bar's CLOSE rather than its
+        # OPEN. That is strictly MORE conservative — a further 15 minutes
+        # for the edge to decay before entry — and it is recorded as a
+        # dated amendment in docs/orderflow_setups_spec.md section 5.
+        if self._armed is not None:
+            direction, stop, target = self._armed
+            self._armed = None
+        else:
+            found = self._entry(df)
+            if found is None:
+                return self.hold(price, "no setup")
+            self._armed = found
+            return self.hold(price, "setup armed; order sent next bar")
         if not (np.isfinite(stop) and np.isfinite(target)):
             return self.hold(price, "stop/target not finite")
         if not self._filter_f_allows(direction, row):

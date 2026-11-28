@@ -195,10 +195,18 @@ def install_costs(symbol: str, multiplier: float) -> CostContext:
 
 def _engine(symbol: str, multiplier: float) -> TickSlippageEngine:
     base = base_symbol(symbol)
+    # next_candle_fill is deliberately LEFT OFF: that branch in
+    # backtest/engine.py bypasses `_apply_slippage` and hardcodes
+    # `next_open * (1.0 + self.slippage_market)`, which would both ignore
+    # the tick-denominated override below and give a SHORT entry a
+    # favourable fill (BK-0021). The one-bar delay is implemented in the
+    # strategies instead, so every fill goes through `_apply_slippage`.
     eng = TickSlippageEngine(
         initial_balance=POT_USDT,
         warm_up_candles=ENGINE_WARM_UP,
-        next_candle_fill=True,
+        next_candle_fill=False,
+        slippage_market=0.0,
+        slippage_limit=0.0,
         verbose=False,
     )
     eng.slippage_ticks = MIN_SLIPPAGE_TICKS * multiplier

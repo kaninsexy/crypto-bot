@@ -214,7 +214,7 @@ One timeframe for all six setups is also one fewer free parameter.
 
 | item | rule |
 |---|---|
-| fill | **next bar's open**, never the signal bar's close |
+| fill | **the next bar**, never the signal bar — see the 2026-11-28 amendment below |
 | order type | market (taker) on entry and exit; no setup below uses a limit entry, so the maker fee is never claimed |
 | positions | **one at a time**, per symbol per setup; a signal while in a position is ignored |
 | direction | long and short both allowed, except where a setup states otherwise |
@@ -223,13 +223,38 @@ One timeframe for all six setups is also one fewer free parameter.
 | time stop | enforced inside each strategy, counted in signal bars, and it exits **regardless of whether the trade is in profit** |
 | stop / target | per setup below, always in ATR multiples |
 
-Two deliberate departures from the shared harness defaults, both
-recorded here because they change results:
+### Amendment, 2026-11-28 — the fill is the next bar's CLOSE, not its open
 
-1. **`next_candle_fill=True`.** `backtest/engine.py` defaults to filling a
-   BUY at the signal bar's own close. That is not a look-ahead, but it is
-   optimistic, and Phase 4.E ran with the default. This lab does not.
-2. **Slippage is the owner's tick model, not the engine's 0.05 %.**
+Made **before any trial row was written**, and for a mechanical reason
+found by reading `backtest/engine.py`, not by looking at a result.
+
+The engine's `next_candle_fill=True` branch does not route through
+`_apply_slippage`. It hardcodes
+`next_open * (1.0 + self.slippage_market)`, which would have
+
+* ignored this lab's tick-denominated slippage override and silently
+  applied the engine's legacy 0.05 %-of-notional default, and
+* applied `1.0 + slip` to a **short** entry — a *higher* fill price,
+  which is favourable to a short, i.e. a slippage subsidy (BK-0021).
+
+So the one-bar delay is implemented in the strategies instead: a setup
+detected on bar `t` is **armed**, and the order is sent on bar `t+1`
+using the stop and target computed from bar `t`'s information. The
+decision therefore still uses only bars `≤ t`; the fill lands one bar
+later, at that bar's close.
+
+Next-bar-close is **strictly more conservative** than next-bar-open — a
+further 15 minutes for the edge to decay before entry — and every fill
+now passes through the lab's own direction-aware, tick-denominated
+slippage. The alternative was to accept either a cost model that did not
+apply or a subsidy on every short.
+
+---
+
+One further deliberate departure from the shared harness defaults,
+recorded here because it changes results:
+
+1. **Slippage is the owner's tick model, not the engine's 0.05 %.**
    The engine's legacy default is 0.05 % of notional, which on a BTCUSDT
    perp whose spread is a single $0.10 tick is roughly 150× the real
    cost at 2020 prices and far more at 2026 prices. Applying it would
