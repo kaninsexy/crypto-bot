@@ -212,6 +212,89 @@ def funding_cash_flows(
     return s
 
 
+class FundingHook:
+    """A callable for ``paper_trading.simulator.FUNDING_HOOK``.
+
+    Charges, at each closing fill, the funding cash flow for every
+    settlement in ``(position.entry_time, exit_ts]``.  Installing this
+    rather than post-processing the equity curve is what puts funding
+    inside the CPCV blocks as well as the headline run: the simulator's
+    module global is read at fill time, so it reaches the engines
+    ``backtest.cpcv`` builds internally.
+
+    It carries its own BK-0007 tripwire.  If a position's holding window
+    exceeds ``max_hold_days`` the timestamps are not bar times — the
+    wall-clock fallback would make every window span years — so the flow
+    is refused, counted, and :meth:`assert_clean` raises afterwards.
+    Returning a huge funding number instead would look like a result.
+    """
+
+    def __init__(
+        self,
+        funding: FundingSeries,
+        *,
+        multiplier: float = 1.0,
+        max_hold_days: float = 30.0,
+    ):
+        self.funding = funding
+        self.multiplier = float(multiplier)
+        self.max_hold_days = float(max_hold_days)
+        self._stamps = funding.rates.index
+        self._vals = funding.rates.to_numpy()
+        self.n_charged: int = 0
+        self.n_settlements: int = 0
+        self.total_funding: float = 0.0
+        self.n_anomalous: int = 0
+
+    def __call__(self, position, exit_ts, exit_price) -> float:
+        if len(self._stamps) == 0:
+            return 0.0
+        e = pd.Timestamp(position.entry_time)
+        x = pd.Timestamp(exit_ts)
+        if e.tz is None:
+            e = e.tz_localize("UTC")
+        if x.tz is None:
+            x = x.tz_localize("UTC")
+        if x < e:
+            return 0.0
+        if (x - e) > pd.Timedelta(days=self.max_hold_days):
+            self.n_anomalous += 1
+            return 0.0
+
+        lo = self._stamps.searchsorted(e, side="right")
+        hi = self._stamps.searchsorted(x, side="right")
+        if hi <= lo:
+            return 0.0
+        notional = float(position.quantity) * float(position.avg_entry_price)
+        d = -1 if bool(getattr(position, "is_short", False)) else 1
+        flow = -d * float(self._vals[lo:hi].sum()) * notional * self.multiplier
+        self.n_charged += 1
+        self.n_settlements += int(hi - lo)
+        self.total_funding += flow
+        return flow
+
+    def assert_clean(self) -> None:
+        if self.n_anomalous:
+            raise AssertionError(
+                f"{self.n_anomalous} position(s) had a holding window longer "
+                f"than {self.max_hold_days} days, so their timestamps are not "
+                "bar times. This is the BK-0007 wall-clock fallback; funding "
+                "was NOT charged for them. Check that backtest/engine.py still "
+                "passes candle_time into sim.tick_ohlcv_candle."
+            )
+
+    @property
+    def stats(self) -> dict:
+        return {
+            "trades_charged": self.n_charged,
+            "settlements_crossed": self.n_settlements,
+            "total_funding_usdt": self.total_funding,
+            "anomalous_windows": self.n_anomalous,
+            "multiplier": self.multiplier,
+            "intervals_seen_hours": list(self.funding.intervals_seen),
+        }
+
+
 def apply_funding_to_equity(
     equity: pd.Series,
     trades: Sequence,

@@ -1,0 +1,78 @@
+{
+  "computed_on": "2026-11-28",
+  "timeframe": "15m",
+  "bars_per_year": 35064.0,
+  "dev_years": 4.0,
+  "dev_bars_assumed": 140256,
+  "family": "microstructure-orderflow",
+  "family_trials_existing": 4,
+  "lab_attempts": 24,
+  "family_trials_at_end_of_lab": 28,
+  "family_sr_var": 6.4069314424999995,
+  "prior_family_trials": [
+    {
+      "strategy_id": "VolumeProfileAcceptance",
+      "variation_id": "phase4e-volume-profile-acceptance-v1",
+      "sharpe": -0.8733,
+      "n_trades": 607,
+      "dsr_validation": 0.03629018931044247
+    },
+    {
+      "strategy_id": "LiquiditySweepReversal",
+      "variation_id": "phase4e-liquidity-sweep-reversal-v1",
+      "sharpe": -4.7333,
+      "n_trades": 1576,
+      "dsr_validation": 1.0675496093815956e-22
+    },
+    {
+      "strategy_id": "LVNTraversal",
+      "variation_id": "phase4e-lvn-traversal-v1",
+      "sharpe": -7.7482,
+      "n_trades": 1384,
+      "dsr_validation": 2.2410895012996234e-56
+    },
+    {
+      "strategy_id": "VWAPInstitutionalBand",
+      "variation_id": "phase4e-vwap-institutional-band-v1",
+      "sharpe": -2.8698,
+      "n_trades": 338,
+      "dsr_validation": 1.3592649488074846e-09
+    }
+  ],
+  "required_annual_sharpe_for_dsr_095": {
+    "as_configured": {
+      "n_trials": 28,
+      "sr_var_trials": 6.4069314424999995,
+      "sr_var_sd": 2.5311917040200647,
+      "gumbel_expected_max": 2.0447977295457367,
+      "sr_zero_expected_annualised": 5.175775049425233,
+      "t_bars": 140256,
+      "sr_std_annualised": 0.5001300354651542,
+      "required_annual_sharpe": 5.9984157522074595,
+      "dsr_target": 0.95
+    },
+    "if_sr_var_were_the_conservative_fallback_1p0": {
+      "n_trials": 28,
+      "sr_var_trials": 1.0,
+      "sr_var_sd": 1.0,
+      "gumbel_expected_max": 2.0447977295457367,
+      "sr_zero_expected_annualised": 2.0447977295457367,
+      "t_bars": 140256,
+      "sr_std_annualised": 0.5000310897960779,
+      "required_annual_sharpe": 2.867275681185313,
+      "dsr_target": 0.95
+    },
+    "at_the_first_attempt_only": {
+      "n_trials": 5,
+      "sr_var_trials": 6.4069314424999995,
+      "sr_var_sd": 2.5311917040200647,
+      "gumbel_expected_max": 1.1925940010147893,
+      "sr_zero_expected_annualised": 3.0186840416327314,
+      "t_bars": 140256,
+      "sr_std_annualised": 0.5000543794882583,
+      "required_annual_sharpe": 3.8412003014069604,
+      "dsr_target": 0.95
+    }
+  },
+  "verdict": "DSR >= 0.95 IS NOT REACHABLE by any plausible intraday strategy in this family: it requires a dev annualised Sharpe of 6.00. The bar is set by the family's realized cross-trial Sharpe variance V[SR] = 6.41 (sd 2.53), which comes entirely from four Phase 4.E trials that all failed badly and variably. A DSR failure in this batch is therefore NOT evidence about the setups, and must not be reported as one."
+}

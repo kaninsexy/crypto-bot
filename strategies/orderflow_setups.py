@@ -52,6 +52,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from data.orderflow_costs import MIN_SLIPPAGE_TICKS as SLIPPAGE_TICKS
 from strategies.base import BaseStrategy, Signal
 
 # ── Shared constants (docs/orderflow_setups_spec.md section 5) ──────────────
@@ -315,16 +316,35 @@ class _OrderFlowSetup(BaseStrategy):
         if notional <= 0:
             return self.hold(price, "degenerate stop distance")
 
+        # Exit-side cost realism, baked into the emitted levels because the
+        # simulator fills a stop at EXACTLY the stop price and a target at
+        # exactly the target price, with no slippage of its own.
+        #
+        #   stop  — a market order on trigger, so it fills ADVERSELY. The
+        #           emitted level is pushed out by the slippage allowance, so
+        #           the fill the simulator produces already carries it.
+        #   target — a resting limit, so it does not slip; what it needs is
+        #           the owner's "a limit fills only if price trades THROUGH
+        #           it". Pushing the emitted level out by one tick is that
+        #           requirement: price must trade a tick beyond the target
+        #           before the fill is granted.
+        tick = float(row.get("tick_size", 0.0) or 0.0)
+        slip = SLIPPAGE_TICKS * tick
+        if direction == "long":
+            stop_emit, target_emit = stop - slip, target + tick
+        else:
+            stop_emit, target_emit = stop + slip, target - tick
+
         self._pending_dir = direction
-        self._pending_stop = stop
-        self._pending_target = target
+        self._pending_stop = stop_emit
+        self._pending_target = target_emit
         self.n_signals += 1
 
         return self.buy(
             price=price,
             reason=f"{self.name} {direction}",
-            stop_loss=stop,
-            take_profit=target,
+            stop_loss=stop_emit,
+            take_profit=target_emit,
             order_type="market",
             is_short=(direction == "short"),
             metadata={"amount_usdt": notional, "direction": direction},

@@ -27,6 +27,24 @@ from strategies.base import Signal
 FEE_LIMIT  = 0.0002   # 0.02% maker (limit orders)
 FEE_MARKET = 0.0004   # 0.04% taker (market orders)
 
+# ── Optional perpetual-funding hook (order-flow lab, 2026-11-28) ────────────
+# Fees are a fraction of notional at fill time; FUNDING is a cash flow at a
+# timestamp whose COUNT depends on how long the position was held, so it
+# cannot be expressed as a fee rate without an error that grows with holding
+# time -- precisely on the trades where funding matters most.
+#
+# When installed, this is called once per closing fill with
+# (position, exit_timestamp, exit_price) and must return the funding CASH FLOW
+# for the closed quantity (negative = the position paid out). It is applied to
+# the balance and recorded on TradeRecord.funding_paid.
+#
+# Default None, so the simulator behaves exactly as before for every existing
+# strategy. Installed and restored around an evaluation the same way Phase 4.E
+# set and restored FEE_MARKET/FEE_LIMIT. Being a module global, it reaches the
+# engines that backtest.cpcv builds internally, which is what keeps funding
+# inside the CPCV blocks instead of only in the headline run.
+FUNDING_HOOK = None
+
 
 @dataclass
 class Position:
@@ -113,6 +131,10 @@ class TradeRecord:
     is_partial: bool = False
     order_type: str = "limit"
     compounded: bool = False
+    #: Funding cash flow charged on this exit (negative = paid out).
+    #: Always 0.0 unless FUNDING_HOOK is installed, so every existing
+    #: strategy's TradeRecord is unchanged.
+    funding_paid: float = 0.0
 
 
 class PaperTrading:
@@ -463,6 +485,18 @@ class PaperTrading:
         fee_rate = FEE_LIMIT if order_type == "limit" else FEE_MARKET
         fee = proceeds * fee_rate
         pnl = self.position.realized_pnl(price, fee, qty)
+
+        # Perpetual funding, if a hook is installed. Charged BEFORE pnl_pct so
+        # the reported per-trade return is the one the pot actually saw.
+        funding = 0.0
+        if FUNDING_HOOK is not None:
+            try:
+                funding = float(FUNDING_HOOK(self.position, exit_ts, price))
+            except Exception as exc:  # pragma: no cover - defensive
+                logger.warning(f"[PAPER] funding hook failed: {exc!r}")
+                funding = 0.0
+            pnl += funding
+
         pnl_pct = pnl / cost_basis * 100
 
         self.balance += cost_basis + pnl
@@ -491,6 +525,7 @@ class PaperTrading:
             is_partial=False,
             order_type=order_type,
             compounded=compound,
+            funding_paid=funding,
         )
         self.trade_history.append(record)
 
