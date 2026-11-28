@@ -197,14 +197,46 @@ def test_added_flag_cannot_launder_a_real_read(monkeypatch, tmp_path):
     assert h._has_prior_access("Y") is True
 
 
+#: The annotation mechanism (`"added": true` with no `n_rows`) was introduced
+#: on 2026-09-02 with Phase 4.F. Every event stamped before it is, by
+#: construction, a real read or a regeneration.
+_ANNOTATION_MECHANISM_INTRODUCED = "2026-09-02"
+
+
 def test_historical_events_are_unaffected(monkeypatch, tmp_path):
-    """No event predating 2026-09-02 carries `added`, so the guard is a no-op
-    on the real log — asserted against the shipped file, not a fixture."""
+    """No event predating the annotation mechanism carries `added`, so the
+    guard is a no-op on the real log — asserted against the shipped file,
+    not a fixture.
+
+    Filtered by TIMESTAMP rather than by caller name. The original filter
+    excluded the single caller that existed at the time
+    (`phase4f.manifest_add`), which made the test fail the moment a second
+    legitimate annotation caller appeared — `orderflow.manifest_add` added
+    24 rows on 2026-11-28. Keying on the date is what the docstring always
+    claimed and it is robust to the next caller. Filtering on the `added`
+    field itself would have been the easy fix and the wrong one: it would
+    make the assertion vacuously true and stop proving anything about the
+    historical events.
+    """
     events = [
         json.loads(line)
         for line in h._ACCESS_LOG_PATH.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
-    pre_existing = [e for e in events if e.get("caller") != "phase4f.manifest_add"]
+    pre_existing = [
+        e for e in events
+        if str(e.get("ts", "")) < _ANNOTATION_MECHANISM_INTRODUCED
+    ]
     assert pre_existing, "expected the real access log to be non-empty"
     assert not any(h._is_non_read_annotation(e) for e in pre_existing)
+    # And the mechanism is still load-bearing: later annotations DO exist and
+    # DO trip the predicate, which is what keeps them from consuming a
+    # strategy's single holdout access.
+    later = [
+        e for e in events
+        if str(e.get("ts", "")) >= _ANNOTATION_MECHANISM_INTRODUCED
+    ]
+    assert any(h._is_non_read_annotation(e) for e in later), (
+        "no annotation events found after the mechanism was introduced; "
+        "either the log was rewritten or the predicate stopped matching"
+    )

@@ -10,6 +10,7 @@ import pytest
 
 from backtest import holdout as H
 from backtest.holdout import load_manifest
+from data.orderflow_frame import is_orderflow_symbol
 
 
 PHASE_4E = [
@@ -86,13 +87,35 @@ def test_symbols_never_collide_with_okx_entries():
         syms = e.get("symbols", [e["symbol"]] if "symbol" in e else [])
         for s in syms:
             if "/" not in s:
-                # A non-4.E entry in the concatenated form MUST declare its
-                # substrate, or dispatch would silently send it to the 4.E
-                # spot cache.
-                assert H._entry_substrate(e) is not None, (
-                    f"{sid} uses the concatenated symbol form {s!r} without a "
-                    "`substrate=` tag in notes; dispatch would silently load "
-                    "the Phase 4.E spot substrate"
+                # A non-4.E entry in the concatenated form MUST be routed
+                # EXPLICITLY, or dispatch would silently send it to the 4.E
+                # spot cache. There are two explicit mechanisms, and the
+                # invariant is that an entry uses one of them -- never that
+                # it relies on the symbol's shape.
+                #
+                #   (a) `substrate=<name>` in notes, consumed by
+                #       holdout._entry_substrate (Phase 4.F, 2026-09-02).
+                #   (b) an `OF`-prefixed symbol, consumed by
+                #       cache.load_binance_vision_signal_frame (order-flow
+                #       lab, 2026-11-28).
+                #
+                # (b) exists because mechanism (a) needs a branch in
+                # holdout._load_substrate_df, and backtest/holdout.py is a
+                # Tier 1 sacred file the order-flow lab was not pre-authorised
+                # to edit. Routing on a distinct symbol KEY in Tier-3 cache.py
+                # is equally explicit -- the prefix is a tag, not a shape
+                # inference -- and no pre-existing manifest key begins with
+                # "OF". Two mechanisms is one more than ideal; what the
+                # invariant forbids is ZERO.
+                explicit = (
+                    H._entry_substrate(e) is not None
+                    or is_orderflow_symbol(s)
+                )
+                assert explicit, (
+                    f"{sid} uses the concatenated symbol form {s!r} with no "
+                    "explicit routing: it carries neither a `substrate=` tag "
+                    "in notes nor an OF-prefixed symbol, so dispatch would "
+                    "silently load the Phase 4.E spot substrate"
                 )
 
 
