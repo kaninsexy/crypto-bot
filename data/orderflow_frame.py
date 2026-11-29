@@ -59,6 +59,35 @@ LVN_MULT: float = 0.5
 
 _OF_PREFIX = "OF"
 
+# The manifest and `backtest.dsr._TIMEFRAME_HOURS` spell intervals the
+# project's way ("15m", "1h", "1d"); pandas needs its own offset aliases
+# and rejects a bare "m" outright ("'m' is no longer supported for
+# offsets"). Translating here, at the one boundary where a manifest
+# timeframe meets pandas, keeps both spellings valid for callers and
+# keeps the cache keyed on a single normalised form — so the frame a
+# trial loads through the manifest ("15m") is byte-identical to the one
+# a direct call builds ("15min") rather than a second, differently-named
+# copy.
+_PANDAS_RULE: dict[str, str] = {
+    "1m": "1min", "3m": "3min", "5m": "5min", "15m": "15min",
+    "30m": "30min", "1h": "1h", "2h": "2h", "4h": "4h", "6h": "6h",
+    "8h": "8h", "12h": "12h", "1d": "1D", "1w": "1W",
+}
+
+
+def pandas_rule(timeframe: str) -> str:
+    """Normalise a manifest timeframe to a pandas offset alias."""
+    tf = str(timeframe)
+    if tf in _PANDAS_RULE:
+        return _PANDAS_RULE[tf]
+    if tf in _PANDAS_RULE.values():
+        return tf
+    raise KeyError(
+        f"unknown timeframe {timeframe!r}; known manifest forms "
+        f"{sorted(_PANDAS_RULE)} or pandas aliases "
+        f"{sorted(set(_PANDAS_RULE.values()))}"
+    )
+
 
 def is_orderflow_symbol(symbol: str) -> bool:
     """True for the lab's manifest symbol keys (``OFBTCUSDT``, ...).
@@ -134,9 +163,10 @@ def build_signal_frame(
     sym = base_symbol(symbol)
     tick = TICK_SIZE[sym]
     width = tick * BUCKET_TICKS
+    rule = pandas_rule(timeframe)
 
     b1 = _bars_1m(sym, root)
-    bars = of.resample_bars(b1, timeframe)
+    bars = of.resample_bars(b1, rule)
     logger.info(
         f"[offrame] {sym}: {len(b1)} 1m bars -> {len(bars)} {timeframe} bars "
         f"({bars.index[0]} .. {bars.index[-1]})"
@@ -183,7 +213,16 @@ def build_signal_frame(
 
 def cache_path(symbol: str, *, root: Path = ORDERFLOW_ROOT,
                timeframe: str = SIGNAL_TIMEFRAME) -> Path:
-    return root / "_features" / f"{base_symbol(symbol)}_{timeframe}_of.parquet"
+    """Cache path, keyed on the NORMALISED pandas rule.
+
+    Keying on the normalised form is what makes a manifest-driven load
+    ("15m") and a direct call ("15min") share one cache file instead of
+    silently building two differently-named copies of the same frame.
+    """
+    return (
+        root / "_features"
+        / f"{base_symbol(symbol)}_{pandas_rule(timeframe)}_of.parquet"
+    )
 
 
 def load_orderflow_signal_frame(

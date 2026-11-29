@@ -94,7 +94,7 @@ def summarise(results: dict[str, dict]) -> dict:
                     "sharpe", "dsr", "net_profit_usdt", "profit_factor",
                     "max_drawdown_pct", "n_trades", "win_rate_pct",
                     "total_fees_usdt", "total_funding_usdt",
-                    "worst_losing_streak_usdt",
+                    "total_slippage_usdt", "worst_losing_streak_usdt",
                 )}, "criteria": c1, "all_pass": all(c1.values())},
                 "x2": {**{k: r["x2"][k] for k in (
                     "sharpe", "dsr", "net_profit_usdt", "profit_factor",

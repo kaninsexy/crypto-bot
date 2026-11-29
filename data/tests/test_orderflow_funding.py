@@ -197,3 +197,66 @@ def test_intervals_seen_reports_non_eight_hour_cadence():
     f = _funding({"2021-01-01 00:00": 0.0001, "2021-01-01 04:00": 0.0001},
                  interval=4.0)
     assert f.intervals_seen == (4.0,)
+
+
+# ── TradeCostHook: slippage in ticks, both legs, always adverse ─────────────
+
+class FakePosition:
+    def __init__(self, qty, entry_price, entry_time, is_short=False):
+        self.quantity = qty
+        self.avg_entry_price = entry_price
+        self.entry_time = entry_time
+        self.is_short = is_short
+
+
+def test_hook_charges_tick_slippage_on_both_legs():
+    from data.orderflow_funding import TradeCostHook
+
+    hook = TradeCostHook(_funding({}), slippage_ticks=1.5, tick_size=0.1)
+    pos = FakePosition(2.0, 50_000.0, pd.Timestamp("2021-06-01 09:00", tz="UTC"))
+    got = hook(pos, pd.Timestamp("2021-06-01 10:00", tz="UTC"), 50_100.0)
+    # 2 legs x 1.5 ticks x $0.10 x 2.0 units = $0.60, as a COST.
+    assert got == pytest.approx(-0.60)
+    assert hook.stats["total_slippage_usdt"] == pytest.approx(-0.60)
+
+
+def test_hook_slippage_is_adverse_for_shorts_too():
+    """The engine's fractional slippage is direction-blind and hands a short
+    a FAVOURABLE fill (BK-0021). An absolute tick charge cannot: it is a
+    cost whichever way the trade points."""
+    from data.orderflow_funding import TradeCostHook
+
+    hook = TradeCostHook(_funding({}), slippage_ticks=1.5, tick_size=0.1)
+    t = pd.Timestamp("2021-06-01 01:00", tz="UTC")
+    long_pos = FakePosition(1.0, 50_000.0, pd.Timestamp("2021-06-01", tz="UTC"))
+    short_pos = FakePosition(
+        1.0, 50_000.0, pd.Timestamp("2021-06-01", tz="UTC"), is_short=True
+    )
+    a = hook(long_pos, t, 50_100.0)
+    b = hook(short_pos, t, 49_900.0)
+    assert a < 0 and b < 0
+    assert a == pytest.approx(b)
+
+
+def test_hook_combines_funding_and_slippage():
+    from data.orderflow_funding import TradeCostHook
+
+    hook = TradeCostHook(RATES, slippage_ticks=1.5, tick_size=0.1)
+    pos = FakePosition(1.0, 10_000.0, pd.Timestamp("2021-01-01 01:00", tz="UTC"))
+    got = hook(pos, pd.Timestamp("2021-01-01 17:00", tz="UTC"), 10_000.0)
+    # funding -2.00 (two settlements crossed) + slippage -0.30
+    assert got == pytest.approx(-2.30)
+
+
+def test_hook_slippage_scales_with_the_cost_multiplier():
+    """The 2x stress case must make slippage strictly worse, not just fees."""
+    from data.orderflow_funding import TradeCostHook
+
+    pos = FakePosition(1.0, 50_000.0, pd.Timestamp("2021-06-01", tz="UTC"))
+    t = pd.Timestamp("2021-06-01 01:00", tz="UTC")
+    a = TradeCostHook(_funding({}), slippage_ticks=1.5, tick_size=0.1,
+                      multiplier=1.0)(pos, t, 50_000.0)
+    b = TradeCostHook(_funding({}), slippage_ticks=1.5, tick_size=0.1,
+                      multiplier=2.0)(pos, t, 50_000.0)
+    assert b == pytest.approx(2.0 * a)
+    assert b < a < 0

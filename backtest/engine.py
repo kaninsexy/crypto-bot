@@ -398,7 +398,19 @@ class BacktestEngine:
                 f"[Backtest] Closing open position on {sim.position.symbol} "
                 f"at end of period @ {last_price:.4f}"
             )
-            sim._handle_full_sell(None, last_price, "backtest_end", order_type="market")
+            # `candle_time` closes the SECOND BK-0007 site. This
+            # end-of-period liquidation is the one exit that does not go
+            # through execute_signal or tick_ohlcv_candle, so it kept the
+            # `datetime.now()` fallback after both of those were fixed —
+            # producing exactly one wall-clock TradeRecord per engine run
+            # that ended holding a position. Invisible in a headline run
+            # that happens to end flat, and caught here only because the
+            # order-flow lab's cost hook refuses to charge funding over a
+            # window that ends outside the data.
+            sim._handle_full_sell(
+                None, last_price, "backtest_end", order_type="market",
+                candle_time=df.index[-1],
+            )
             # Update last equity entry
             if equity_curve:
                 last_ts = list(equity_curve.keys())[-1]

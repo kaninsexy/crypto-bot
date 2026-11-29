@@ -82,7 +82,7 @@ from data.orderflow_costs import (  # noqa: E402
     VERIFIED_ON,
 )
 from data.orderflow_frame import base_symbol  # noqa: E402
-from data.orderflow_funding import FundingHook, load_funding  # noqa: E402
+from data.orderflow_funding import TradeCostHook, load_funding  # noqa: E402
 from strategies.orderflow_setups import SETUP_PARAMS, SETUP_REGISTRY  # noqa: E402
 
 # Pre-registered CPCV configuration (research/orderflow_lab_preregistration
@@ -166,7 +166,17 @@ def install_costs(symbol: str, multiplier: float) -> CostContext:
     base = base_symbol(symbol)
     tick = TICK_SIZE[base]
     funding = load_funding(base)
-    hook = FundingHook(funding, multiplier=multiplier)
+    # The hook charges funding AND the owner's tick slippage on both legs.
+    # Slippage is an absolute tick cost per trade, not a fraction of
+    # notional, so it is exact at every price in a window where BTC moves
+    # ~25x and ETH ~50x. The engine's own fractional slippage is therefore
+    # set to zero below.
+    hook = TradeCostHook(
+        funding,
+        multiplier=multiplier,
+        slippage_ticks=MIN_SLIPPAGE_TICKS,
+        tick_size=tick,
+    )
 
     ctx = CostContext(
         symbol=base,
@@ -182,12 +192,16 @@ def install_costs(symbol: str, multiplier: float) -> CostContext:
     _sim.FEE_LIMIT = MAKER_FEE * multiplier
     _sim.FUNDING_HOOK = hook
 
-    slip_ticks = MIN_SLIPPAGE_TICKS * multiplier
-
+    # The CPCV engine: next-bar-open fills, and NO fractional slippage
+    # (the hook charges it exactly, per trade, in ticks).
     class _Bound(TickSlippageEngine):
-        pass
+        def __init__(self, *a, **kw):
+            kw["next_candle_fill"] = True
+            kw["slippage_market"] = 0.0
+            kw["slippage_limit"] = 0.0
+            super().__init__(*a, **kw)
 
-    _Bound.slippage_ticks = slip_ticks
+    _Bound.slippage_ticks = 0.0
     _Bound.tick_size = tick
     _cpcv_mod.BacktestEngine = _Bound
     return ctx
@@ -195,28 +209,30 @@ def install_costs(symbol: str, multiplier: float) -> CostContext:
 
 def _engine(symbol: str, multiplier: float) -> TickSlippageEngine:
     base = base_symbol(symbol)
-    # next_candle_fill is deliberately LEFT OFF: that branch in
-    # backtest/engine.py bypasses `_apply_slippage` and hardcodes
-    # `next_open * (1.0 + self.slippage_market)`, which would both ignore
-    # the tick-denominated override below and give a SHORT entry a
-    # favourable fill (BK-0021). The one-bar delay is implemented in the
-    # strategies instead, so every fill goes through `_apply_slippage`.
+    # next_candle_fill=True gives the proper next-bar-open fill. Its known
+    # defect -- the branch bypasses `_apply_slippage` and hardcodes
+    # `next_open * (1.0 + slippage_market)`, direction-blind, so a SHORT
+    # entry would get a FAVOURABLE fill (BK-0021) -- is neutralised by
+    # setting the fractional slippage to ZERO. The owner's tick slippage
+    # is charged exactly, per trade, on both legs, by TradeCostHook.
     eng = TickSlippageEngine(
         initial_balance=POT_USDT,
         warm_up_candles=ENGINE_WARM_UP,
-        next_candle_fill=False,
+        next_candle_fill=True,
         slippage_market=0.0,
         slippage_limit=0.0,
         verbose=False,
     )
-    eng.slippage_ticks = MIN_SLIPPAGE_TICKS * multiplier
+    eng.slippage_ticks = 0.0
     eng.tick_size = TICK_SIZE[base]
     return eng
 
 
 # ── metrics from a funding-adjusted equity curve ────────────────────────────
 
-def _metrics(equity: pd.Series, trades: list) -> dict:
+def _metrics(
+    equity: pd.Series, trades: list, *, slip_per_unit: float = 0.0
+) -> dict:
     """The owner's pass-criteria metrics, from the realised curve.
 
     Profit factor is computed on per-trade PnL (which already carries
@@ -229,6 +245,7 @@ def _metrics(equity: pd.Series, trades: list) -> dict:
             "profit_factor": 0.0, "max_drawdown_pct": 0.0,
             "n_trades": 0, "win_rate_pct": 0.0, "gross_profit": 0.0,
             "gross_loss": 0.0, "total_funding_usdt": 0.0,
+            "total_slippage_usdt": 0.0,
             "total_fees_usdt": 0.0, "worst_losing_streak_usdt": 0.0,
         }
     eq = equity.to_numpy(dtype=float)
@@ -253,8 +270,18 @@ def _metrics(equity: pd.Series, trades: list) -> dict:
         "win_rate_pct": float((pnls > 0).mean() * 100.0) if pnls.size else 0.0,
         "gross_profit": float(wins),
         "gross_loss": float(losses),
+        # TradeRecord.funding_paid carries the cost hook's whole return,
+        # which is funding PLUS slippage. Splitting them here keeps the
+        # report honest about which cost did the damage: slippage is
+        # recomputed exactly from the same formula the hook used
+        # (2 legs x ticks x tick_size x quantity), so the two always sum
+        # back to what the equity curve actually paid.
+        "total_slippage_usdt": -float(
+            sum(slip_per_unit * float(t.quantity) for t in trades)
+        ),
         "total_funding_usdt": float(
             sum(float(getattr(t, "funding_paid", 0.0)) for t in trades)
+            + sum(slip_per_unit * float(t.quantity) for t in trades)
         ),
         "total_fees_usdt": float(sum(float(t.fees_paid) for t in trades)),
         "worst_losing_streak_usdt": worst,
@@ -310,7 +337,13 @@ def evaluate(
     finally:
         ctx.restore()
 
-    met = _metrics(headline.equity_curve, headline.trade_history)
+    slip_per_unit = (
+        2.0 * MIN_SLIPPAGE_TICKS * TICK_SIZE[base_symbol(symbol)] * multiplier
+    )
+    met = _metrics(
+        headline.equity_curve, headline.trade_history,
+        slip_per_unit=slip_per_unit,
+    )
     sr = float(headline.metrics.sharpe_ratio)
 
     n_trials_pre = _trials.count_trials_for_dsr(strategy_id)

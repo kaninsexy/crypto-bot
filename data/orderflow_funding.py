@@ -212,21 +212,40 @@ def funding_cash_flows(
     return s
 
 
-class FundingHook:
+class TradeCostHook:
     """A callable for ``paper_trading.simulator.FUNDING_HOOK``.
 
-    Charges, at each closing fill, the funding cash flow for every
-    settlement in ``(position.entry_time, exit_ts]``.  Installing this
-    rather than post-processing the equity curve is what puts funding
-    inside the CPCV blocks as well as the headline run: the simulator's
-    module global is read at fill time, so it reaches the engines
-    ``backtest.cpcv`` builds internally.
+    Charges, at each closing fill, the two per-trade costs the engine
+    cannot express as a fraction of notional:
 
-    It carries its own BK-0007 tripwire.  If a position's holding window
+    1. **Funding** — the cash flow for every settlement in
+       ``(position.entry_time, exit_ts]``.
+    2. **Slippage, in TICKS, on both legs** — ``2 x slippage_ticks x
+       tick_size x quantity``.
+
+    Why slippage is charged HERE rather than through the engine.
+    ``BacktestEngine`` takes slippage as a FRACTION of price, and its
+    ``next_candle_fill=True`` branch bypasses ``_apply_slippage``
+    altogether to hardcode ``next_open * (1.0 + slippage_market)``. That
+    branch is also direction-blind, so it hands a SHORT entry a higher
+    fill — a subsidy (BK-0021). Charging an absolute tick cost per trade
+    is instead EXACT at every price level, always a cost whichever way
+    the trade points, and it leaves the engine free to do the thing it
+    does well: fill at the next bar's open. A constant fraction would
+    have been the alternative, and on ETHUSDT (tick 0.01, price range
+    ~$90 to ~$4800) one constant over-charges by ~30x at the top of the
+    range or under-charges at the bottom; neither is the owner's model.
+
+    Installing a module-global hook rather than post-processing the
+    equity curve is what puts both costs inside the CPCV blocks as well
+    as the headline run: the simulator reads the global at fill time, so
+    it reaches the engines ``backtest.cpcv`` builds internally.
+
+    It carries its own BK-0007 tripwire. If a position's holding window
     exceeds ``max_hold_days`` the timestamps are not bar times — the
-    wall-clock fallback would make every window span years — so the flow
+    wall-clock fallback would make every window span years — so funding
     is refused, counted, and :meth:`assert_clean` raises afterwards.
-    Returning a huge funding number instead would look like a result.
+    Returning a huge number instead would look like a result.
     """
 
     def __init__(
@@ -234,21 +253,42 @@ class FundingHook:
         funding: FundingSeries,
         *,
         multiplier: float = 1.0,
+        slippage_ticks: float = 0.0,
+        tick_size: float = 0.0,
         max_hold_days: float = 30.0,
     ):
         self.funding = funding
         self.multiplier = float(multiplier)
+        self.slippage_ticks = float(slippage_ticks)
+        self.tick_size = float(tick_size)
         self.max_hold_days = float(max_hold_days)
         self._stamps = funding.rates.index
         self._vals = funding.rates.to_numpy()
         self.n_charged: int = 0
         self.n_settlements: int = 0
         self.total_funding: float = 0.0
+        self.total_slippage: float = 0.0
+        self.n_trades: int = 0
         self.n_anomalous: int = 0
+        self.n_gap_windows: int = 0
+        # Last settlement the published series knows about. An exit stamped
+        # beyond it by more than a week cannot be a bar time.
+        self._last_stamp = (
+            pd.Timestamp(funding.rates.index[-1])
+            if len(funding.rates) else None
+        )
 
     def __call__(self, position, exit_ts, exit_price) -> float:
+        self.n_trades += 1
+        # Slippage: both legs, in ticks, always adverse.
+        slip = -(
+            2.0 * self.slippage_ticks * self.tick_size
+            * float(position.quantity) * self.multiplier
+        )
+        self.total_slippage += slip
+
         if len(self._stamps) == 0:
-            return 0.0
+            return slip
         e = pd.Timestamp(position.entry_time)
         x = pd.Timestamp(exit_ts)
         if e.tz is None:
@@ -256,43 +296,79 @@ class FundingHook:
         if x.tz is None:
             x = x.tz_localize("UTC")
         if x < e:
-            return 0.0
+            return slip
         if (x - e) > pd.Timedelta(days=self.max_hold_days):
-            self.n_anomalous += 1
-            return 0.0
+            # Two very different causes, and conflating them cost a
+            # debugging cycle:
+            #
+            #  (a) BK-0007 wall-clock fallback -- the exit timestamp is
+            #      `datetime.now()`, so it sits far beyond anything the
+            #      published funding series covers. Charging funding over
+            #      that window would invent years of settlements. Counted
+            #      as anomalous; `assert_clean` raises.
+            #
+            #  (b) A CPCV BLOCK GAP. A block's index is not continuous --
+            #      purge and embargo remove bars around its boundaries --
+            #      so a position opened before a gap and closed after it
+            #      shows a holding window of months in calendar terms
+            #      while being a few bars long in the block. Funding must
+            #      NOT be charged across a gap the position never lived
+            #      through. Counted separately and reported, not raised.
+            #
+            # The discriminator is whether the exit is inside the span the
+            # funding data actually covers.
+            if (
+                self._last_stamp is not None
+                and x > self._last_stamp + pd.Timedelta(days=7)
+            ):
+                self.n_anomalous += 1
+            else:
+                self.n_gap_windows += 1
+            return slip
 
         lo = self._stamps.searchsorted(e, side="right")
         hi = self._stamps.searchsorted(x, side="right")
         if hi <= lo:
-            return 0.0
+            return slip
         notional = float(position.quantity) * float(position.avg_entry_price)
         d = -1 if bool(getattr(position, "is_short", False)) else 1
         flow = -d * float(self._vals[lo:hi].sum()) * notional * self.multiplier
         self.n_charged += 1
         self.n_settlements += int(hi - lo)
         self.total_funding += flow
-        return flow
+        return flow + slip
 
     def assert_clean(self) -> None:
         if self.n_anomalous:
             raise AssertionError(
-                f"{self.n_anomalous} position(s) had a holding window longer "
-                f"than {self.max_hold_days} days, so their timestamps are not "
-                "bar times. This is the BK-0007 wall-clock fallback; funding "
-                "was NOT charged for them. Check that backtest/engine.py still "
-                "passes candle_time into sim.tick_ohlcv_candle."
+                f"{self.n_anomalous} position(s) closed at a timestamp beyond "
+                "the end of the published funding series, so their timestamps "
+                "are not bar times. This is the BK-0007 wall-clock fallback; "
+                "funding was NOT charged for them. Check that "
+                "backtest/engine.py still passes candle_time into "
+                "sim.tick_ohlcv_candle. (A long window whose exit is INSIDE "
+                "the data span is a CPCV block gap instead and is counted as "
+                "cpcv_gap_windows, not here.)"
             )
 
     @property
     def stats(self) -> dict:
         return {
-            "trades_charged": self.n_charged,
+            "trades_closed": self.n_trades,
+            "trades_charged_funding": self.n_charged,
             "settlements_crossed": self.n_settlements,
             "total_funding_usdt": self.total_funding,
+            "total_slippage_usdt": self.total_slippage,
+            "slippage_ticks_per_side": self.slippage_ticks * self.multiplier,
             "anomalous_windows": self.n_anomalous,
+            "cpcv_gap_windows": self.n_gap_windows,
             "multiplier": self.multiplier,
             "intervals_seen_hours": list(self.funding.intervals_seen),
         }
+
+
+#: Back-compat alias; the hook charges slippage as well as funding now.
+FundingHook = TradeCostHook
 
 
 def apply_funding_to_equity(

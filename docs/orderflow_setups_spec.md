@@ -214,7 +214,7 @@ One timeframe for all six setups is also one fewer free parameter.
 
 | item | rule |
 |---|---|
-| fill | **the next bar**, never the signal bar — see the 2026-11-28 amendment below |
+| fill | **next bar's open**, never the signal bar's close |
 | order type | market (taker) on entry and exit; no setup below uses a limit entry, so the maker fee is never claimed |
 | positions | **one at a time**, per symbol per setup; a signal while in a position is ignored |
 | direction | long and short both allowed, except where a setup states otherwise |
@@ -223,33 +223,31 @@ One timeframe for all six setups is also one fewer free parameter.
 | time stop | enforced inside each strategy, counted in signal bars, and it exits **regardless of whether the trade is in profit** |
 | stop / target | per setup below, always in ATR multiples |
 
-### Amendment, 2026-11-28 — the fill is the next bar's CLOSE, not its open
+### Amendment, 2026-11-28/29 — how slippage is charged
 
-Made **before any trial row was written**, and for a mechanical reason
-found by reading `backtest/engine.py`, not by looking at a result.
+Made **before any trial row was written**, for a mechanical reason found
+by reading `backtest/engine.py`, not by looking at a result.
 
-The engine's `next_candle_fill=True` branch does not route through
-`_apply_slippage`. It hardcodes
-`next_open * (1.0 + self.slippage_market)`, which would have
+`BacktestEngine` takes slippage as a **fraction of price**, and its
+`next_candle_fill=True` branch bypasses `_apply_slippage` altogether to
+hardcode `next_open * (1.0 + slippage_market)`. That branch is also
+direction-blind, so it hands a **short** entry a *higher* fill — a
+slippage subsidy, not a cost (BK-0021).
 
-* ignored this lab's tick-denominated slippage override and silently
-  applied the engine's legacy 0.05 %-of-notional default, and
-* applied `1.0 + slip` to a **short** entry — a *higher* fill price,
-  which is favourable to a short, i.e. a slippage subsidy (BK-0021).
+A single fraction cannot express the owner's model anyway. Over this
+window BTC moves ~25× and ETH ~50×, so one constant either over-charges
+badly at the top of the range or under-charges at the bottom. On ETHUSDT
+(tick $0.01) a fraction pinned to the window's low over-charges by ~30×
+at $3 000.
 
-So the one-bar delay is implemented in the strategies instead: a setup
-detected on bar `t` is **armed**, and the order is sent on bar `t+1`
-using the stop and target computed from bar `t`'s information. The
-decision therefore still uses only bars `≤ t`; the fill lands one bar
-later, at that bar's close.
+So the engine's fractional slippage is set to **zero**, and the owner's
+**1.5 ticks per side** is charged **exactly, per trade, on both legs** by
+`TradeCostHook` — the same module-global hook that charges funding, which
+is what puts both costs inside the CPCV blocks as well as the headline
+run. An absolute tick cost is exact at every price level and is always a
+cost whichever way the trade points.
 
-Next-bar-close is **strictly more conservative** than next-bar-open — a
-further 15 minutes for the edge to decay before entry — and every fill
-now passes through the lab's own direction-aware, tick-denominated
-slippage. The alternative was to accept either a cost model that did not
-apply or a subsidy on every short.
-
----
+Fills stay at the **next bar's open**, as originally registered.
 
 One further deliberate departure from the shared harness defaults,
 recorded here because it changes results:

@@ -43,6 +43,8 @@ from backtest import families as _families  # noqa: E402
 from backtest import trials as _trials  # noqa: E402
 from backtest.dsr import bars_per_year_for_timeframe  # noqa: E402
 from backtest.verdict import compute_verdict  # noqa: E402
+from data.orderflow_costs import MIN_SLIPPAGE_TICKS, TICK_SIZE  # noqa: E402
+from data.orderflow_frame import base_symbol  # noqa: E402
 from data.orderflow_funding import assert_trade_times_are_bar_times  # noqa: E402
 from scripts.orderflow_lab_common import (  # noqa: E402
     COST_MULTIPLIERS,
@@ -105,9 +107,16 @@ def run_one(strategy_id: str, out_dir: Path) -> dict:
         finally:
             ctx.restore()
         assert_trade_times_are_bar_times(res.trade_history, holdout_df.index)
+        slip_per_unit = (
+            2.0 * MIN_SLIPPAGE_TICKS * TICK_SIZE[base_symbol(entry["symbol"])]
+            * mult
+        )
         per_cost[mult] = {
             "result": res,
-            "metrics": _metrics(res.equity_curve, res.trade_history),
+            "metrics": _metrics(
+                res.equity_curve, res.trade_history,
+                slip_per_unit=slip_per_unit,
+            ),
             "funding": fstats,
         }
 

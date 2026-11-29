@@ -39,10 +39,16 @@ default would otherwise misrepresent the owner's spec:
    better, which is not a time stop.
 3. **Position state is shadowed here.**  The engine hands a strategy
    only the bar slice, never the simulator's position.  Each setup
-   therefore mirrors the simulator's own exit rules — stop checked
-   against the bar's low/high before target, next-bar-open entry fill —
-   so it knows when it is flat.  Mirroring rather than guessing is what
-   keeps the time stop and the one-position-at-a-time rule honest.
+   therefore mirrors `engine.run`'s actual order of operations —
+   generate_signal, then execute_signal (the position exists from THIS
+   iteration, even though its fill price is the next bar's open), then
+   `tick_ohlcv_candle` against THIS bar's high/low with the stop checked
+   before the target — so it knows when it is flat.  Mirroring rather
+   than guessing is what keeps the time stop and the
+   one-position-at-a-time rule honest: a shadow that marked itself
+   in-position a bar late let the strategy emit a BUY into an already
+   open position, which the simulator routes to its DCA accumulation
+   branch rather than opening a new trade.
 """
 
 from __future__ import annotations
@@ -174,13 +180,8 @@ class _OrderFlowSetup(BaseStrategy):
         self.use_filter_f = bool(use_filter_f)
         self.pot_usdt = float(pot_usdt)
 
-        # Armed-but-not-yet-sent setup: detected on bar t, ORDER SENT on
-        # bar t+1. See the class docstring's "one-bar delay" note.
-        self._armed: Optional[tuple[str, float, float]] = None
-        # Shadow position state.
-        self._pending_dir: Optional[str] = None
-        self._pending_stop: float = float("nan")
-        self._pending_target: float = float("nan")
+        # Shadow position state, kept in lock-step with the simulator's
+        # own exit rules so this strategy knows when it is flat.
         self._in_position: bool = False
         self._dir: Optional[str] = None
         self._entry_price: float = float("nan")
@@ -196,25 +197,6 @@ class _OrderFlowSetup(BaseStrategy):
         self.n_filter_f_blocked: int = 0
 
     # ── shadow bookkeeping ──────────────────────────────────────────────
-
-    def _settle_pending(self, row: pd.Series) -> None:
-        """A BUY emitted last bar has filled; adopt the shadow position.
-
-        The fill price is the simulator's business and is never used here —
-        the shadow's exits are absolute stop/target LEVELS, and its only
-        other job is counting bars held. `_entry_price` is recorded for
-        diagnostics only.
-        """
-        if self._pending_dir is None:
-            return
-        self._in_position = True
-        self._dir = self._pending_dir
-        self._entry_price = float(row["close"])
-        self._stop = self._pending_stop
-        self._target = self._pending_target
-        self._bars_held = 0
-        self._entry_session = int(row.get("session_id_num", -1))
-        self._pending_dir = None
 
     def _shadow_exits(self, row: pd.Series) -> None:
         """Mirror the simulator: stop against low/high FIRST, then target."""
@@ -282,7 +264,6 @@ class _OrderFlowSetup(BaseStrategy):
         row = df.iloc[-1]
         price = float(row["close"])
 
-        self._settle_pending(row)
         self._shadow_exits(row)
 
         if len(df) < MIN_HISTORY_BARS:
@@ -309,36 +290,10 @@ class _OrderFlowSetup(BaseStrategy):
                 )
             return self.hold(price, "in position")
 
-        if self._pending_dir is not None:
-            return self.hold(price, "entry pending fill")
-
-        # THE ONE-BAR DELAY. A setup detected on bar t is ARMED, and the
-        # order is sent on bar t+1 using the stop/target computed from
-        # bar t's information. The decision therefore uses only bars <= t
-        # while the fill happens a bar later, which is the whole point of
-        # a next-bar fill.
-        #
-        # Why not the engine's own `next_candle_fill=True`: that branch
-        # (backtest/engine.py) bypasses `_apply_slippage` entirely and
-        # hardcodes `next_open * (1.0 + self.slippage_market)`. It would
-        # therefore ignore this lab's tick-denominated, direction-aware
-        # slippage override AND apply `1.0 + slip` to a short entry, which
-        # is a FAVOURABLE fill for a short (BK-0021). Arming here routes
-        # every fill through code this lab controls.
-        #
-        # The cost is that the fill is the next bar's CLOSE rather than its
-        # OPEN. That is strictly MORE conservative — a further 15 minutes
-        # for the edge to decay before entry — and it is recorded as a
-        # dated amendment in docs/orderflow_setups_spec.md section 5.
-        if self._armed is not None:
-            direction, stop, target = self._armed
-            self._armed = None
-        else:
-            found = self._entry(df)
-            if found is None:
-                return self.hold(price, "no setup")
-            self._armed = found
-            return self.hold(price, "setup armed; order sent next bar")
+        found = self._entry(df)
+        if found is None:
+            return self.hold(price, "no setup")
+        direction, stop, target = found
         if not (np.isfinite(stop) and np.isfinite(target)):
             return self.hold(price, "stop/target not finite")
         if not self._filter_f_allows(direction, row):
@@ -361,16 +316,34 @@ class _OrderFlowSetup(BaseStrategy):
         #           requirement: price must trade a tick beyond the target
         #           before the fill is granted.
         tick = float(row.get("tick_size", 0.0) or 0.0)
-        slip = SLIPPAGE_TICKS * tick
         if direction == "long":
-            stop_emit, target_emit = stop - slip, target + tick
+            stop_emit, target_emit = stop, target + tick
         else:
-            stop_emit, target_emit = stop + slip, target - tick
+            stop_emit, target_emit = stop, target - tick
 
-        self._pending_dir = direction
-        self._pending_stop = stop_emit
-        self._pending_target = target_emit
+        # Adopt the shadow position NOW, on this bar, and immediately test
+        # this bar's range against the levels.
+        #
+        # This mirrors the engine exactly, and the mirroring is the point.
+        # engine.run does: generate_signal -> execute_signal (the position
+        # exists from this iteration) -> tick_ohlcv_candle(this bar's H/L/C).
+        # An earlier version of this class assumed the fill landed on the
+        # NEXT bar and marked itself in-position a bar late. The simulator
+        # could then close the position on the emit bar while the shadow
+        # still thought it was flat on the next one, so the strategy emitted
+        # a fresh BUY into an open position — which the simulator routes to
+        # its DCA ACCUMULATION branch, silently averaging into a position
+        # instead of opening a new trade. That produced one holding window
+        # of over 30 days, which the cost hook's BK-0007 tripwire caught.
+        self._in_position = True
+        self._dir = direction
+        self._entry_price = float(row["close"])
+        self._stop = stop_emit
+        self._target = target_emit
+        self._bars_held = 0
+        self._entry_session = int(row.get("session_id_num", -1))
         self.n_signals += 1
+        self._shadow_exits(row)
 
         return self.buy(
             price=price,
