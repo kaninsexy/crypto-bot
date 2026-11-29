@@ -563,8 +563,11 @@ Regular User 0.0200% maker / 0.0500% taker. BNB discount and the
 U-Margined promotion recorded but NOT used.
 
 **Known limitation, established BEFORE the run:** the DSR >= 0.95
-criterion is unreachable in family `microstructure-orderflow` — it needs
-a dev annualised Sharpe of 6.00, because BLP eq.7 scales the null by
+criterion is unreachable in family `microstructure-orderflow` — the bar
+ran 3.84 -> 3.30 across the batch and the next design faces 3.28, above
+the best dev Sharpe this project has ever recorded (+2.90). (A 6.00
+figure published on 2026-11-28 was a projection error, corrected
+2026-11-29.) BLP eq.7 scales the null by
 sqrt(V[SR]) and this family's V[SR] = 6.41 comes entirely from four
 Phase 4.E trials that failed badly and widely. The gate was NOT changed.
 See BK-0022 (critical, owner call) and

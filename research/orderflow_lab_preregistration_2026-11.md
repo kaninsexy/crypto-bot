@@ -181,6 +181,17 @@ independent does to a t-statistic (7.78 → 1.71 once clustered).
 
 ## 4. Pre-flight power gate — **the DSR criterion cannot be met**
 
+> **CORRECTION, 2026-11-29.** The 6.00 figure below is WRONG. It was
+> projected by holding `V[{SR_n}]` fixed at 6.41 while letting N grow to
+> 28, but `V` is re-estimated from every family row on each call, so the
+> 24 tightly-clustered lab Sharpes pulled it DOWN as the batch ran. The
+> bar each trial actually faced ran **3.84 → 3.30**, and the next design
+> in this family faces **3.28**. Every observed Sharpe still missed by
+> 5.1–6.8 and gross PnL was negative in all 24 cases, so no verdict
+> changes — but the number was overstated. Full reconstruction and the
+> remedy options: `docs/investigations/2026-11-29-dsr-variance-scaling.md`.
+
+
 `.claude/rules/backtest.md` item 5 requires the minimum detectable effect
 to be computed and recorded **before** a trial runs, and the run REFUSED
 if the test cannot pass at the effect size it was designed to detect. For

@@ -5,10 +5,10 @@
   "dev_years": 4.0,
   "dev_bars_assumed": 140256,
   "family": "microstructure-orderflow",
-  "family_trials_existing": 4,
+  "family_trials_existing": 28,
   "lab_attempts": 24,
-  "family_trials_at_end_of_lab": 28,
-  "family_sr_var": 6.4069314424999995,
+  "n_trials_for_next_trial": 29,
+  "family_sr_var": 1.4266482647959184,
   "prior_family_trials": [
     {
       "strategy_id": "VolumeProfileAcceptance",
@@ -37,42 +37,211 @@
       "sharpe": -2.8698,
       "n_trades": 338,
       "dsr_validation": 1.3592649488074846e-09
+    },
+    {
+      "strategy_id": "OFSweepReclaim_BTC",
+      "variation_id": "orderflow-lab-v1-OFSweepReclaim",
+      "sharpe": -2.7917,
+      "n_trades": 2792,
+      "dsr_validation": 1.001666480534395e-30
+    },
+    {
+      "strategy_id": "OFSweepReclaim_ETH",
+      "variation_id": "orderflow-lab-v1-OFSweepReclaim",
+      "sharpe": -1.9271,
+      "n_trades": 2650,
+      "dsr_validation": 7.485737139996916e-23
+    },
+    {
+      "strategy_id": "OFSweepReclaimF_BTC",
+      "variation_id": "orderflow-lab-v1-OFSweepReclaimF",
+      "sharpe": -2.2223,
+      "n_trades": 1278,
+      "dsr_validation": 9.571575180761808e-24
+    },
+    {
+      "strategy_id": "OFSweepReclaimF_ETH",
+      "variation_id": "orderflow-lab-v1-OFSweepReclaimF",
+      "sharpe": -2.0539,
+      "n_trades": 1230,
+      "dsr_validation": 2.201569890696138e-22
+    },
+    {
+      "strategy_id": "OFFvgLvn_BTC",
+      "variation_id": "orderflow-lab-v1-OFFvgLvn",
+      "sharpe": -2.1567,
+      "n_trades": 638,
+      "dsr_validation": 4.517162305100778e-25
+    },
+    {
+      "strategy_id": "OFFvgLvn_ETH",
+      "variation_id": "orderflow-lab-v1-OFFvgLvn",
+      "sharpe": -2.1143,
+      "n_trades": 645,
+      "dsr_validation": 1.2787075566782715e-24
+    },
+    {
+      "strategy_id": "OFFvgLvnF_BTC",
+      "variation_id": "orderflow-lab-v1-OFFvgLvnF",
+      "sharpe": -2.5024,
+      "n_trades": 295,
+      "dsr_validation": 3.7237706054001056e-25
+    },
+    {
+      "strategy_id": "OFFvgLvnF_ETH",
+      "variation_id": "orderflow-lab-v1-OFFvgLvnF",
+      "sharpe": -2.0605,
+      "n_trades": 298,
+      "dsr_validation": 2.02653721346697e-21
+    },
+    {
+      "strategy_id": "OFOrderBlockHvn_BTC",
+      "variation_id": "orderflow-lab-v1-OFOrderBlockHvn",
+      "sharpe": -2.23,
+      "n_trades": 992,
+      "dsr_validation": 7.199085201029844e-24
+    },
+    {
+      "strategy_id": "OFOrderBlockHvn_ETH",
+      "variation_id": "orderflow-lab-v1-OFOrderBlockHvn",
+      "sharpe": -2.2838,
+      "n_trades": 863,
+      "dsr_validation": 1.746618093366223e-24
+    },
+    {
+      "strategy_id": "OFOrderBlockHvnF_BTC",
+      "variation_id": "orderflow-lab-v1-OFOrderBlockHvnF",
+      "sharpe": -1.8227,
+      "n_trades": 372,
+      "dsr_validation": 5.370737399047832e-18
+    },
+    {
+      "strategy_id": "OFOrderBlockHvnF_ETH",
+      "variation_id": "orderflow-lab-v1-OFOrderBlockHvnF",
+      "sharpe": -1.9961,
+      "n_trades": 335,
+      "dsr_validation": 1.811376033276551e-19
+    },
+    {
+      "strategy_id": "OFBreakoutAcceptance_BTC",
+      "variation_id": "orderflow-lab-v1-OFBreakoutAcceptance",
+      "sharpe": -2.7207,
+      "n_trades": 1700,
+      "dsr_validation": 1.6470343278686046e-27
+    },
+    {
+      "strategy_id": "OFBreakoutAcceptance_ETH",
+      "variation_id": "orderflow-lab-v1-OFBreakoutAcceptance",
+      "sharpe": -2.6274,
+      "n_trades": 1673,
+      "dsr_validation": 1.541825267579522e-26
+    },
+    {
+      "strategy_id": "OFBreakoutAcceptanceF_BTC",
+      "variation_id": "orderflow-lab-v1-OFBreakoutAcceptanceF",
+      "sharpe": -2.4814,
+      "n_trades": 794,
+      "dsr_validation": 2.6224865570880505e-22
+    },
+    {
+      "strategy_id": "OFBreakoutAcceptanceF_ETH",
+      "variation_id": "orderflow-lab-v1-OFBreakoutAcceptanceF",
+      "sharpe": -2.1262,
+      "n_trades": 783,
+      "dsr_validation": 1.4595597134723532e-19
+    },
+    {
+      "strategy_id": "OFVwapTrend_BTC",
+      "variation_id": "orderflow-lab-v1-OFVwapTrend",
+      "sharpe": -2.2819,
+      "n_trades": 4274,
+      "dsr_validation": 3.735577965406221e-22
+    },
+    {
+      "strategy_id": "OFVwapTrend_ETH",
+      "variation_id": "orderflow-lab-v1-OFVwapTrend",
+      "sharpe": -1.8765,
+      "n_trades": 4200,
+      "dsr_validation": 6.065171707210643e-19
+    },
+    {
+      "strategy_id": "OFVwapTrendF_BTC",
+      "variation_id": "orderflow-lab-v1-OFVwapTrendF",
+      "sharpe": -2.3397,
+      "n_trades": 1667,
+      "dsr_validation": 2.86415830652503e-20
+    },
+    {
+      "strategy_id": "OFVwapTrendF_ETH",
+      "variation_id": "orderflow-lab-v1-OFVwapTrendF",
+      "sharpe": -1.7636,
+      "n_trades": 1566,
+      "dsr_validation": 3.9368896182474846e-16
+    },
+    {
+      "strategy_id": "OFVwapReversion_BTC",
+      "variation_id": "orderflow-lab-v1-OFVwapReversion",
+      "sharpe": -3.3939,
+      "n_trades": 3232,
+      "dsr_validation": 2.0142751126521633e-32
+    },
+    {
+      "strategy_id": "OFVwapReversion_ETH",
+      "variation_id": "orderflow-lab-v1-OFVwapReversion",
+      "sharpe": -3.1089,
+      "n_trades": 3390,
+      "dsr_validation": 9.534791883605852e-30
+    },
+    {
+      "strategy_id": "OFVwapReversionF_BTC",
+      "variation_id": "orderflow-lab-v1-OFVwapReversionF",
+      "sharpe": -2.9147,
+      "n_trades": 1278,
+      "dsr_validation": 3.722789532576329e-25
+    },
+    {
+      "strategy_id": "OFVwapReversionF_ETH",
+      "variation_id": "orderflow-lab-v1-OFVwapReversionF",
+      "sharpe": -3.1826,
+      "n_trades": 1370,
+      "dsr_validation": 7.333610918451321e-28
     }
   ],
   "required_annual_sharpe_for_dsr_095": {
     "as_configured": {
-      "n_trials": 28,
-      "sr_var_trials": 6.4069314424999995,
-      "sr_var_sd": 2.5311917040200647,
-      "gumbel_expected_max": 2.0447977295457367,
-      "sr_zero_expected_annualised": 5.175775049425233,
+      "n_trials": 29,
+      "sr_var_trials": 1.4266482647959184,
+      "sr_var_sd": 1.1944238212610792,
+      "gumbel_expected_max": 2.059379743667113,
+      "sr_zero_expected_annualised": 2.459772222858535,
       "t_bars": 140256,
-      "sr_std_annualised": 0.5001300354651542,
-      "required_annual_sharpe": 5.9984157522074595,
+      "sr_std_annualised": 0.5000401868433074,
+      "required_annual_sharpe": 3.2822651378092402,
       "dsr_target": 0.95
     },
     "if_sr_var_were_the_conservative_fallback_1p0": {
-      "n_trials": 28,
+      "n_trials": 29,
       "sr_var_trials": 1.0,
       "sr_var_sd": 1.0,
-      "gumbel_expected_max": 2.0447977295457367,
-      "sr_zero_expected_annualised": 2.0447977295457367,
+      "gumbel_expected_max": 2.059379743667113,
+      "sr_zero_expected_annualised": 2.059379743667113,
       "t_bars": 140256,
-      "sr_std_annualised": 0.5000310897960779,
-      "required_annual_sharpe": 2.867275681185313,
+      "sr_std_annualised": 0.5000313886500928,
+      "required_annual_sharpe": 2.8818581868777993,
       "dsr_target": 0.95
     },
-    "at_the_first_attempt_only": {
-      "n_trials": 5,
-      "sr_var_trials": 6.4069314424999995,
-      "sr_var_sd": 2.5311917040200647,
-      "gumbel_expected_max": 1.1925940010147893,
-      "sr_zero_expected_annualised": 3.0186840416327314,
+    "if_sr_var_were_the_theory_sampling_variance": {
+      "n_trials": 29,
+      "sr_var_trials": 0.2500017824676482,
+      "sr_var_sd": 0.500001782464471,
+      "gumbel_expected_max": 2.059379743667113,
+      "sr_zero_expected_annualised": 1.029693542604782,
       "t_bars": 140256,
-      "sr_std_annualised": 0.5000543794882583,
-      "required_annual_sharpe": 3.8412003014069604,
+      "sr_std_annualised": 0.5000140115507992,
+      "required_annual_sharpe": 1.8521434030306694,
       "dsr_target": 0.95
-    }
+    },
+    "theory_sr_var": 0.2500017824676482
   },
-  "verdict": "DSR >= 0.95 IS NOT REACHABLE by any plausible intraday strategy in this family: it requires a dev annualised Sharpe of 6.00. The bar is set by the family's realized cross-trial Sharpe variance V[SR] = 6.41 (sd 2.53), which comes entirely from four Phase 4.E trials that all failed badly and variably. A DSR failure in this batch is therefore NOT evidence about the setups, and must not be reported as one."
+  "verdict": "DSR >= 0.95 requires a dev annualised Sharpe of 3.28 for the next trial in family 'microstructure-orderflow' (N=29, V[SR]=1.43, sd 1.19). For scale, the highest dev Sharpe recorded anywhere in this repo's trials.log is +2.90. A bar above that is not informative about a design: a DSR failure under it is a statement about the gate's calibration, not about the strategy. BK-0022 and docs/investigations/2026-11-29-dsr-variance-scaling.md hold the analysis and the remedy options; the theory-based alternative would put the bar at 1.85."
 }

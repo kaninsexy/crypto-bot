@@ -130,9 +130,15 @@ been passed by anything**, and we worked that out and wrote it down
 The reason is a quirk of how the project's gate is calibrated. It
 penalises a new test using how widely *earlier* tests in the same family
 scattered. The four earlier microstructure tests all failed badly and at
-very different magnitudes, and that scatter pushes the bar for anything
-new up to a Sharpe of **6.0** — a level no real trading strategy
-reaches.
+very different magnitudes, and that scatter pushed the bar for anything
+new up to a Sharpe of **3.3–3.8** — higher than the best result this
+project has ever recorded in any family (+2.90), so nothing we have
+ever built would clear it.
+
+(An earlier version of this report said 6.0. That was a projection error
+on our side, corrected on 2026-11-29; the conclusion is unchanged but
+the number was overstated. See
+`docs/investigations/2026-11-29-dsr-variance-scaling.md`.)
 
 We did **not** adjust the gate to let these results through. That would
 have been the worst possible move. We computed the bar, recorded it,
@@ -268,6 +274,17 @@ result is a real measurement of the setup rather than a sample-size
 artifact. The designs were tested, and they failed.
 
 ## 2.6 The DSR criterion was unreachable — established before the run
+
+> **CORRECTION, 2026-11-29.** The 6.00 figure below is WRONG. It was
+> projected by holding `V[{SR_n}]` fixed at 6.41 while letting N grow to
+> 28, but `V` is re-estimated from every family row on each call, so the
+> 24 tightly-clustered lab Sharpes pulled it DOWN as the batch ran. The
+> bar each trial actually faced ran **3.84 → 3.30**, and the next design
+> in this family faces **3.28**. Every observed Sharpe still missed by
+> 5.1–6.8 and gross PnL was negative in all 24 cases, so no verdict
+> changes — but the number was overstated. Full reconstruction and the
+> remedy options: `docs/investigations/2026-11-29-dsr-variance-scaling.md`.
+
 
 Computed by `scripts/orderflow_power_preflight.py`, output in
 `research/orderflow_lab_power_preflight.json`, committed at `4355bfb`

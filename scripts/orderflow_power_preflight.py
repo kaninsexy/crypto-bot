@@ -149,15 +149,33 @@ def main() -> int:
                         "dsr_validation": e.get("dsr_validation"),
                     })
 
-    n_final = n_existing + LAB_ATTEMPTS
+    # THE BAR FOR THE *NEXT* TRIAL, not a projection to the end of a batch.
+    #
+    # An earlier version of this script projected to N = n_existing +
+    # LAB_ATTEMPTS while holding sr_var FIXED. That is invalid:
+    # `families.family_sharpe_stats` re-estimates V[{SR_n}] from every
+    # family row on EVERY call, so V moves as a batch appends rows. In the
+    # 2026-11-28 order-flow run the 24 new Sharpes were tightly clustered
+    # and pulled V from 6.41 down to 1.43, so the bar FELL (3.84 -> 3.30)
+    # while the projection said it would rise to 6.00. The projection
+    # overstated the bar by ~2x and that figure reached a committed
+    # document. See docs/investigations/2026-11-29-dsr-variance-scaling.md.
+    #
+    # Only the next trial's bar is knowable, because every later one
+    # depends on results that do not exist yet.
+    n_next = n_existing + 1
     as_is = required_annual_sharpe(
-        n_trials=n_final, sr_var=sr_var, t_bars=t_dev, bars_per_year=bpy
+        n_trials=n_next, sr_var=sr_var, t_bars=t_dev, bars_per_year=bpy
     )
     fallback = required_annual_sharpe(
-        n_trials=n_final, sr_var=1.0, t_bars=t_dev, bars_per_year=bpy
+        n_trials=n_next, sr_var=1.0, t_bars=t_dev, bars_per_year=bpy
     )
-    first_only = required_annual_sharpe(
-        n_trials=n_existing + 1, sr_var=sr_var, t_bars=t_dev, bars_per_year=bpy
+    # The theory-based alternative: V = sampling variance of an annualised
+    # Sharpe over this window, which is the SAME SE the 2026-06
+    # recalibration audit uses for its own S2 computation. BK-0022 option (a).
+    theory_v = bpy / (t_dev - 1)
+    theory = required_annual_sharpe(
+        n_trials=n_next, sr_var=theory_v, t_bars=t_dev, bars_per_year=bpy
     )
 
     report = {
@@ -169,26 +187,31 @@ def main() -> int:
         "family": fam,
         "family_trials_existing": n_existing,
         "lab_attempts": LAB_ATTEMPTS,
-        "family_trials_at_end_of_lab": n_final,
+        "n_trials_for_next_trial": n_next,
         "family_sr_var": sr_var,
         "prior_family_trials": prior,
         "required_annual_sharpe_for_dsr_095": {
             "as_configured": as_is,
             "if_sr_var_were_the_conservative_fallback_1p0": fallback,
-            "at_the_first_attempt_only": first_only,
+            "if_sr_var_were_the_theory_sampling_variance": theory,
+            "theory_sr_var": theory_v,
         },
         "verdict": (
-            "DSR >= 0.95 IS NOT REACHABLE by any plausible intraday strategy "
-            f"in this family: it requires a dev annualised Sharpe of "
-            f"{as_is['required_annual_sharpe']:.2f}. The bar is set by the "
-            f"family's realized cross-trial Sharpe variance "
-            f"V[SR] = {sr_var:.2f} (sd {math.sqrt(sr_var):.2f}), which comes "
-            "entirely from four Phase 4.E trials that all failed badly and "
-            "variably. A DSR failure in this batch is therefore NOT evidence "
-            "about the setups, and must not be reported as one."
-            if as_is["required_annual_sharpe"] > 3.0 else
-            "DSR >= 0.95 is reachable at a plausible Sharpe; the gate is "
-            "informative."
+            f"DSR >= 0.95 requires a dev annualised Sharpe of "
+            f"{as_is['required_annual_sharpe']:.2f} for the next trial in "
+            f"family {fam!r} (N={n_next}, V[SR]={sr_var:.2f}, "
+            f"sd {math.sqrt(sr_var):.2f}). For scale, the highest dev Sharpe "
+            "recorded anywhere in this repo's trials.log is +2.90. A bar "
+            "above that is not informative about a design: a DSR failure "
+            "under it is a statement about the gate's calibration, not about "
+            "the strategy. BK-0022 and "
+            "docs/investigations/2026-11-29-dsr-variance-scaling.md hold the "
+            "analysis and the remedy options; the theory-based alternative "
+            f"would put the bar at {theory['required_annual_sharpe']:.2f}."
+            if as_is["required_annual_sharpe"] > 2.9 else
+            f"DSR >= 0.95 requires a dev annualised Sharpe of "
+            f"{as_is['required_annual_sharpe']:.2f}, which is within the "
+            "range this project has produced; the gate is informative here."
         ),
     }
 
@@ -205,7 +228,7 @@ def main() -> int:
         print(f"   {p['strategy_id']:<28} sr={p['sharpe']:+.4f} "
               f"n={p['n_trades']}")
     print(f"family V[SR]            : {sr_var:.4f}  (sd {math.sqrt(sr_var):.4f})")
-    print(f"N at end of lab         : {n_final}")
+    print(f"N for the NEXT trial    : {n_next}")
     print(f"dev bars (15m, 4y)      : {t_dev}")
     print("")
     print(f"required dev annual SR for DSR>={DSR_TARGET}:")
@@ -213,8 +236,8 @@ def main() -> int:
           f"{as_is['required_annual_sharpe']:.3f}")
     print(f"   if V[SR] were the 1.0 fallback      : "
           f"{fallback['required_annual_sharpe']:.3f}")
-    print(f"   at the first attempt only (N={n_existing + 1})      : "
-          f"{first_only['required_annual_sharpe']:.3f}")
+    print(f"   if V[SR] were the theory value {theory_v:.3f}      : "
+          f"{theory['required_annual_sharpe']:.3f}")
     print("")
     print(report["verdict"])
     print(f"\nwritten -> {args.out}")
