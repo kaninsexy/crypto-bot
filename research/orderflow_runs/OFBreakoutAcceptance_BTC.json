@@ -1,0 +1,62 @@
+{
+  "strategy_id": "OFBreakoutAcceptance_BTC",
+  "setup": "OFBreakoutAcceptance",
+  "symbol": "OFBTCUSDT",
+  "dev_verdict": "retire",
+  "survives_both_costs": false,
+  "trial_id": "b34042a153ce4ecc8f82e636fca32e15",
+  "x1": {
+    "sharpe": -2.7207,
+    "dsr": 1.6470343278686046e-27,
+    "verdict": "retire",
+    "net_profit_usdt": -9384.210609024141,
+    "net_profit_pct_of_pot": -93.84210609024142,
+    "profit_factor": 0.7293455108948508,
+    "max_drawdown_pct": 94.08037059283257,
+    "n_trades": 1718,
+    "win_rate_pct": 33.061699650756694,
+    "gross_profit": 18549.53883018948,
+    "gross_loss": 25433.129501860683,
+    "total_slippage_usdt": -97.93959977663401,
+    "total_funding_usdt": -63.53506813479383,
+    "total_fees_usdt": 2005.7186371643045,
+    "worst_losing_streak_usdt": -9411.889575705665,
+    "funding": {
+      "trades_closed": 3418,
+      "trades_charged_funding": 1001,
+      "settlements_crossed": 1070,
+      "total_funding_usdt": -125.18786691615506,
+      "total_slippage_usdt": -278.7622967426963,
+      "slippage_ticks_per_side": 1.5,
+      "anomalous_windows": 0,
+      "cpcv_gap_windows": 0,
+      "multiplier": 1.0,
+      "intervals_seen_hours": [
+        8.0
+      ]
+    },
+    "diagnostics": {
+      "n_signals": 1787,
+      "n_notional_capped": 720,
+      "n_time_stops": 57,
+      "n_filter_f_blocked": 0
+    }
+  },
+  "x2": {
+    "sharpe": -3.3383,
+    "dsr": 7.3637892873010365e-34,
+    "verdict": "retire",
+    "net_profit_usdt": -9890.954340700097,
+    "net_profit_pct_of_pot": -98.90954340700097,
+    "profit_factor": 0.6555352582074855,
+    "max_drawdown_pct": 98.92128799976263,
+    "n_trades": 1718,
+    "win_rate_pct": 33.061699650756694,
+    "gross_profit": 12397.408886679581,
+    "gross_loss": 18911.88724246414,
+    "total_slippage_usdt": -156.26953045120428,
+    "total_funding_usdt": -109.99178945731529,
+    "total_fees_usdt": 2717.8521858170157,
+    "worst_losing_streak_usdt": -9892.128799976263
+  }
+}

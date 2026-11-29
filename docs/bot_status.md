@@ -532,3 +532,46 @@ this reset reflected the inverted accounting and are not a valid baseline.
 Trials.log invalidation policy is a separate followup — historical trial
 rows touching shorts are sign-flipped but remain in the file pending
 policy decision.
+
+## Order-flow lab — CLOSED 2026-11-29, 0 of 12 setups passed (24 trials)
+
+Owner decision Kanin 2026-11-28. Full report:
+`docs/orderflow_lab_report_2026-11.md`. Rules: `docs/orderflow_setups_spec.md`.
+Pre-registration: `research/orderflow_lab_preregistration_2026-11.md`.
+
+**Outcome: all 24 attempts retire. Gross PnL is NEGATIVE in every one of
+the 24 — total -107,282 USDT before any cost, against 51,652 of fees.**
+So the setups are not cost-killed; there was no edge for costs to eat.
+Reality Check p = 1.0000 (the best of 24 has a negative mean, so V
+observed is below the whole re-centred null). Trade counts 298-4,349, all
+above the 200 floor, so this is a measured failure and NOT the Phase 4.F
+"untestable rather than killed" situation.
+
+**Holdout: 0 reads.** 2024-01-01 onward stays sealed for all 24 designs.
+No dev survivor, so spending a single-access read would have burnt the
+one honest test worth having later.
+
+Substrate (new, and the durable output): Binance USDT-M aggTrades,
+164 monthly files / 82 GB / 4.56 billion trades, every file checksum-
+verified, aggregated to 1m bars + 5m footprint and a causal 15m signal
+frame. Pipeline verified against Binance's own klines — OHLC exact over
+744 hourly bars, taker-buy volume to 2.7e-4. Execution venue remains OKX;
+cross-venue provenance disclosure per the 2026-06-11 BNB precedent.
+
+Fees verified 2026-11-28 from the live USDS-M table, logged out:
+Regular User 0.0200% maker / 0.0500% taker. BNB discount and the
+U-Margined promotion recorded but NOT used.
+
+**Known limitation, established BEFORE the run:** the DSR >= 0.95
+criterion is unreachable in family `microstructure-orderflow` — it needs
+a dev annualised Sharpe of 6.00, because BLP eq.7 scales the null by
+sqrt(V[SR]) and this family's V[SR] = 6.41 comes entirely from four
+Phase 4.E trials that failed badly and widely. The gate was NOT changed.
+See BK-0022 (critical, owner call) and
+`research/orderflow_lab_power_preflight.json`.
+
+Harness defects found by building this lab: BK-0007 (fixed, two sites),
+BK-0019, BK-0020, BK-0021, BK-0022, BK-0023.
+
+MASTER_PLAN.md is NOT updated — a new batch is a new strategy CATEGORY,
+which is human-only.

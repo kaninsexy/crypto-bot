@@ -1,0 +1,62 @@
+{
+  "strategy_id": "OFFvgLvn_BTC",
+  "setup": "OFFvgLvn",
+  "symbol": "OFBTCUSDT",
+  "dev_verdict": "retire",
+  "survives_both_costs": false,
+  "trial_id": "cdfaa843d7c64ce59ba242cc25806bf3",
+  "x1": {
+    "sharpe": -2.1567,
+    "dsr": 4.517162305100778e-25,
+    "verdict": "retire",
+    "net_profit_usdt": -4374.82901018728,
+    "net_profit_pct_of_pot": -43.7482901018728,
+    "profit_factor": 0.818247812879904,
+    "max_drawdown_pct": 45.058297370420405,
+    "n_trades": 645,
+    "win_rate_pct": 48.52713178294574,
+    "gross_profit": 10931.617709377042,
+    "gross_loss": 13359.78848620705,
+    "total_slippage_usdt": -56.0709023811939,
+    "total_funding_usdt": 13.744105206876561,
+    "total_fees_usdt": 1314.3532308877311,
+    "worst_losing_streak_usdt": -4567.109563793366,
+    "funding": {
+      "trades_closed": 1283,
+      "trades_charged_funding": 309,
+      "settlements_crossed": 309,
+      "total_funding_usdt": 28.157221189083412,
+      "total_slippage_usdt": -118.37789379606856,
+      "slippage_ticks_per_side": 1.5,
+      "anomalous_windows": 0,
+      "cpcv_gap_windows": 0,
+      "multiplier": 1.0,
+      "intervals_seen_hours": [
+        8.0
+      ]
+    },
+    "diagnostics": {
+      "n_signals": 650,
+      "n_notional_capped": 205,
+      "n_time_stops": 58,
+      "n_filter_f_blocked": 0
+    }
+  },
+  "x2": {
+    "sharpe": -3.3827,
+    "dsr": 7.117555968728238e-38,
+    "verdict": "retire",
+    "net_profit_usdt": -6622.1976482283035,
+    "net_profit_pct_of_pot": -66.22197648228303,
+    "profit_factor": 0.7424546182602592,
+    "max_drawdown_pct": 66.83215346996246,
+    "n_trades": 645,
+    "win_rate_pct": 48.21705426356589,
+    "gross_profit": 9483.434633887508,
+    "gross_loss": 12773.083230473214,
+    "total_slippage_usdt": -99.18181038311359,
+    "total_funding_usdt": 25.44689335105636,
+    "total_fees_usdt": 2246.3866527609393,
+    "worst_losing_streak_usdt": -6756.418172249072
+  }
+}

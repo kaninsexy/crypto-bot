@@ -1,0 +1,62 @@
+{
+  "strategy_id": "OFVwapReversionF_BTC",
+  "setup": "OFVwapReversionF",
+  "symbol": "OFBTCUSDT",
+  "dev_verdict": "retire",
+  "survives_both_costs": false,
+  "trial_id": "12f9ea8a36e8475fa73f88babfcc74c6",
+  "x1": {
+    "sharpe": -2.9147,
+    "dsr": 3.722789532576329e-25,
+    "verdict": "retire",
+    "net_profit_usdt": -6150.783799441546,
+    "net_profit_pct_of_pot": -61.50783799441546,
+    "profit_factor": 0.8653355965662375,
+    "max_drawdown_pct": 62.423535587581604,
+    "n_trades": 1301,
+    "win_rate_pct": 52.19062259800153,
+    "gross_profit": 14996.611644639812,
+    "gross_loss": 17330.399563069273,
+    "total_slippage_usdt": -84.07806683360087,
+    "total_funding_usdt": -84.72019314822919,
+    "total_fees_usdt": 2297.6293539303006,
+    "worst_losing_streak_usdt": -6368.875301102715,
+    "funding": {
+      "trades_closed": 2579,
+      "trades_charged_funding": 318,
+      "settlements_crossed": 318,
+      "total_funding_usdt": -180.78227767271693,
+      "total_slippage_usdt": -189.2685208276895,
+      "slippage_ticks_per_side": 1.5,
+      "anomalous_windows": 0,
+      "cpcv_gap_windows": 0,
+      "multiplier": 1.0,
+      "intervals_seen_hours": [
+        8.0
+      ]
+    },
+    "diagnostics": {
+      "n_signals": 1333,
+      "n_notional_capped": 526,
+      "n_time_stops": 27,
+      "n_filter_f_blocked": 2317
+    }
+  },
+  "x2": {
+    "sharpe": -4.598,
+    "dsr": 7.617537764439527e-44,
+    "verdict": "retire",
+    "net_profit_usdt": -8675.294681230384,
+    "net_profit_pct_of_pot": -86.75294681230383,
+    "profit_factor": 0.7727936521608493,
+    "max_drawdown_pct": 86.88401761968973,
+    "n_trades": 1301,
+    "win_rate_pct": 49.96156802459647,
+    "gross_profit": 11175.48279901229,
+    "gross_loss": 14461.147251616174,
+    "total_slippage_usdt": -119.83422035138102,
+    "total_funding_usdt": -149.25538617088438,
+    "total_fees_usdt": 3238.56301924434,
+    "worst_losing_streak_usdt": -8751.398211690206
+  }
+}

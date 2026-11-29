@@ -1,0 +1,62 @@
+{
+  "strategy_id": "OFBreakoutAcceptance_ETH",
+  "setup": "OFBreakoutAcceptance",
+  "symbol": "OFETHUSDT",
+  "dev_verdict": "retire",
+  "survives_both_costs": false,
+  "trial_id": "b49844c98074455b92233b56faf62796",
+  "x1": {
+    "sharpe": -2.6274,
+    "dsr": 1.541825267579522e-26,
+    "verdict": "retire",
+    "net_profit_usdt": -9688.34366351701,
+    "net_profit_pct_of_pot": -96.8834366351701,
+    "profit_factor": 0.7192103405648768,
+    "max_drawdown_pct": 96.95870694329847,
+    "n_trades": 1700,
+    "win_rate_pct": 32.0,
+    "gross_profit": 19405.61049132196,
+    "gross_loss": 26981.82909339228,
+    "total_slippage_usdt": -320.33030444320104,
+    "total_funding_usdt": -66.16227732044905,
+    "total_fees_usdt": 1710.6172918148475,
+    "worst_losing_streak_usdt": -9894.753130685547,
+    "funding": {
+      "trades_closed": 3373,
+      "trades_charged_funding": 989,
+      "settlements_crossed": 1056,
+      "total_funding_usdt": -151.54812147537604,
+      "total_slippage_usdt": -751.6938314318571,
+      "slippage_ticks_per_side": 1.5,
+      "anomalous_windows": 0,
+      "cpcv_gap_windows": 0,
+      "multiplier": 1.0,
+      "intervals_seen_hours": [
+        8.0
+      ]
+    },
+    "diagnostics": {
+      "n_signals": 1760,
+      "n_notional_capped": 449,
+      "n_time_stops": 50,
+      "n_filter_f_blocked": 0
+    }
+  },
+  "x2": {
+    "sharpe": -2.9967,
+    "dsr": 2.717095444754203e-30,
+    "verdict": "retire",
+    "net_profit_usdt": -9947.757291310803,
+    "net_profit_pct_of_pot": -99.47757291310803,
+    "profit_factor": 0.6679437972482823,
+    "max_drawdown_pct": 99.48263042777491,
+    "n_trades": 1700,
+    "win_rate_pct": 31.76470588235294,
+    "gross_profit": 13946.994090505676,
+    "gross_loss": 20880.490466357933,
+    "total_slippage_usdt": -571.1250358132879,
+    "total_funding_usdt": -105.88651449037184,
+    "total_fees_usdt": 2437.6687984789746,
+    "worst_losing_streak_usdt": -10042.33468137477
+  }
+}
