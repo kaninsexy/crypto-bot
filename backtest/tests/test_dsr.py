@@ -35,6 +35,9 @@ from inspect import Parameter, signature
 
 import numpy as np
 import pytest
+
+from backtest import dsr as D
+from backtest import families as F
 from scipy import stats as _sps
 
 from backtest.cpcv import CPCVResult
@@ -50,6 +53,27 @@ from backtest.families import FamilyStats
 
 
 # ── Synthetic-returns helpers ─────────────────────────────────────────────────
+
+
+@pytest.fixture
+def pin_v2_null(monkeypatch):
+    """Pin the DSR null to v2 for tests that assert v2 ARITHMETIC.
+
+    BK-0022 changed the default null to `v3_sampling_hac` for every new
+    trial (owner authorization 2026-11-29, forward-only). The tests using
+    this fixture were written against the v2 family-variance rule and
+    several of them hand-pick `sr_var_trials` — including
+    `sr_var_trials=0.0`, the degenerate "no haircut at all" case that v3
+    exists to remove. Under v3 that parameter is ignored, so those
+    fixtures cannot express what they were built to express.
+
+    Pinning keeps them testing exactly what they were written to test:
+    the v2 formula, which stays reachable because existing rows must stay
+    reproducible. v3 coverage is NOT skipped — it lives in
+    `backtest/tests/test_dsr_v3_null.py`, plus the v3 end-to-end verdict
+    test in this file.
+    """
+    monkeypatch.setattr(D, "DEFAULT_NULL_MODEL", D.NULL_V2_FAMILY)
 
 def _strong_signal_returns(t: int = 2000, seed: int = 11) -> np.ndarray:
     """Daily-like returns with realised annualised Sharpe near 3.
@@ -74,7 +98,7 @@ def _fake_family_stats(n_trials: int = 4, sr_var: float = 0.25) -> FamilyStats:
 
 # ── 1. Pure-noise input → low DSR ─────────────────────────────────────────────
 
-def test_pure_noise_low_dsr():
+def test_pure_noise_low_dsr(pin_v2_null):
     rng = np.random.default_rng(42)
     rets = rng.standard_normal(10_000)
     out = deflated_sharpe(
@@ -112,7 +136,7 @@ def test_strong_signal_n1_high_dsr():
 
 # ── 3. Strong signal at N=100 → multiple-testing haircut ──────────────────────
 
-def test_strong_signal_n100_haircut():
+def test_strong_signal_n100_haircut(pin_v2_null):
     """Same sr_candidate as test 2 (2.7) so the haircut comparison is
     against the same claim, only the trial count differs."""
     rets = _strong_signal_returns()
@@ -280,8 +304,23 @@ def test_dsr_from_cpcv_result_concatenation(monkeypatch):
     )
     # Pre-append convention: family count 4 + 1 (the trial being
     # deflated).
-    assert out.n_trials == 5
-    assert out.sr_var_trials == 0.25
+    # Pre-append convention: family count 4 + 1 (the trial being
+    # deflated) = n_family. BK-0022 rule 2 then applies the
+    # BK-0001 interim allowance, so the N actually fed to the
+    # Gumbel term is 2x that. Both are recorded on the result so a
+    # row can show the family count and the N used side by side.
+    assert out.n_family == 5
+    assert out.n_used == 5 * F.N_INTERIM_MULTIPLIER
+    assert out.n_trials == out.n_used
+    # The transition record: the v2 value is computed alongside.
+    assert not math.isnan(out.dsr_v2)
+    # Under v3, sr_var_trials echoes the SAMPLING variance the
+    # eq.7 term actually used, not the family's realized 0.25.
+    assert out.sr_var_trials == pytest.approx(
+        D.sampling_sr_var_annualised(
+            out.bars_per_year, out.t, out.lrv_ratio
+        )
+    )
     # candle_duration_h=24 → 1d bars.
     assert math.isclose(out.bars_per_year, 365.25, rel_tol=1e-9)
     assert 0.0 <= out.dsr <= 1.0
@@ -427,7 +466,7 @@ def test_per_bar_conversion_round_trip():
     )
 
 
-def test_sr_zero_expected_is_scaled_gumbel():
+def test_sr_zero_expected_is_scaled_gumbel(pin_v2_null):
     """eq.7 with the v2 scaling: sr_zero = sqrt(V[{SR_n}]) × Gumbel(N),
     in annualised units."""
     rng = np.random.default_rng(9)

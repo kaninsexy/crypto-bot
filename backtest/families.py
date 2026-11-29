@@ -34,6 +34,23 @@ from backtest.logs import iter_jsonl_filtered
 # mirroring backtest/trials.py convention.
 _FAMILIES_PATH: Path = Path("backtest/strategy_families.json")
 
+#: Interim multiplier on the family trial count, owner-authorized 2026-11-29
+#: with the BK-0022 v3 null.
+#:
+#: BK-0001 (critical, open) records that the Mac/PC trials.log split
+#: UNDERSTATES the multiple-testing count: rows written on the Mac are absent
+#: from this file, so `family_sharpe_stats().n_trials` is a lower bound on how
+#: many times the family was actually tried. The v3 null shrinks the eq.7
+#: VARIANCE term, and shrinking the variance while the COUNT is already
+#: understated would let two laxities compound. Doubling N is the interim
+#: allowance that stops that.
+#:
+#: It is cheap: the Gumbel term grows like sqrt(2*ln N), so doubling N moves
+#: the bar by only ~+0.14 annualised Sharpe at N ~ 29. Remove this when
+#: BK-0001 closes (it needs Kanin's Mac to merge the missing rows), not
+#: before.
+N_INTERIM_MULTIPLIER: int = 2
+
 _VALID_FAMILIES: frozenset[str] = frozenset({
     "cs-momentum-rotation",
     "reversal",

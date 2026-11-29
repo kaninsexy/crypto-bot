@@ -66,7 +66,7 @@ The same `deflated_sharpe` function backs both trials.log fields:
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Optional
 
 import numpy as np
@@ -117,6 +117,130 @@ def bars_per_year_for_timeframe(timeframe: str) -> float:
             f"{sorted(_TIMEFRAME_HOURS)}"
         )
     return _HOURS_PER_YEAR / h
+
+
+# ── Null models (BK-0022, owner-authorized 2026-11-29) ───────────────────────
+#
+# v2_family  — eq.7 scaled by sqrt(V) where V is the realized cross-trial
+#              variance of ANNUALISED Sharpes in the strategy's family
+#              (`backtest/families.py`). The 2026-06 gate-spec-v2 rule.
+# v3_sampling_hac — eq.7 scaled by sqrt(V) where V is the candidate trial's
+#              OWN sampling variance of its annualised Sharpe,
+#              V = (bars_per_year / (T-1)) * lrv_ratio, with lrv_ratio a
+#              Newey-West HAC inflation factor. The same lrv_ratio also
+#              multiplies the eq.9 denominator variance.
+#
+# Why v3. Eq.7 estimates E[max of N Sharpe ESTIMATES under a no-skill null],
+# so its variance term wants the variance of the Sharpe ESTIMATOR — sampling
+# noise. The realized dispersion of observed trial Sharpes measures
+# Var(true SR across strategies) + Var(sampling error); BLP's prescription to
+# use it is sound in THEIR setting, where the N trials are variations of one
+# strategy over a grid so the first term vanishes. A crypto-bot FAMILY groups
+# different mechanisms with genuinely different expected Sharpes, so the first
+# term dominated and the gate inherited it: measured 2026-11-29, family
+# `microstructure-orderflow` had V = 1.427 against a theoretical 0.250, and
+# V = 6.41 when the family held only four rows. The resulting bar (3.28
+# annualised dev Sharpe) exceeded the highest Sharpe ever recorded in this
+# repo's trials.log (+2.899), so a DSR failure under it described the gate's
+# calibration rather than the strategy.
+# Full analysis: docs/investigations/2026-11-29-dsr-variance-scaling.md.
+#
+# FORWARD-ONLY. Rows written under v2 are never re-verdicted; the two nulls
+# are kept comparable by recording both values in each new row's notes field
+# (`dsr_notes_marker`), which needs no trials.log schema change.
+
+NULL_V2_FAMILY: str = "v2_family"
+NULL_V3_SAMPLING_HAC: str = "v3_sampling_hac"
+_VALID_NULL_MODELS: frozenset[str] = frozenset(
+    {NULL_V2_FAMILY, NULL_V3_SAMPLING_HAC}
+)
+#: Default for every NEW trial. v2 remains reachable for reproducing an
+#: existing row's arithmetic.
+DEFAULT_NULL_MODEL: str = NULL_V3_SAMPLING_HAC
+
+#: Minimum Bartlett lag, in bars. 48 bars is the longest time stop the
+#: order-flow spec uses (12 h at 15 m); a lag shorter than one holding
+#: period cannot see the autocorrelation a held position induces.
+HAC_MIN_LAG: int = 48
+
+
+def _gumbel_expected_max(n_trials: int) -> float:
+    """BLP eq.7's E[max | null, N] (Gumbel approximation). 0.0 at N <= 1,
+    where the approximation is degenerate (norm.ppf(1 - 1/1) = +inf)."""
+    if n_trials <= 1:
+        return 0.0
+    n = float(n_trials)
+    return (
+        (1.0 - _EULER_MASCHERONI) * stats.norm.ppf(1.0 - 1.0 / n)
+        + _EULER_MASCHERONI * stats.norm.ppf(1.0 - 1.0 / (n * math.e))
+    )
+
+
+def newey_west_lrv_ratio(
+    returns: np.ndarray, lag: Optional[int] = None
+) -> float:
+    """Newey-West long-run variance / sample variance, FLOORED AT 1.0.
+
+    Bartlett kernel:
+
+        LRV = g(0) + 2 * sum_{k=1..L} (1 - k/(L+1)) * g(k)
+
+    with ``g(k)`` the sample autocovariance at lag ``k``.  The returned
+    ratio inflates the Sharpe estimator's variance for serial dependence:
+    a strategy that holds a position for many bars produces autocorrelated
+    per-bar returns, and treating them as independent understates the
+    estimator's variance and so overstates significance.  This is the
+    BK-0018 concern (Phase 4.F run 3 measured a design effect of 4.55x
+    from episode clustering) applied to the Sharpe SE.
+
+    **Floored at 1.0 by design.** Negative autocorrelation would produce a
+    ratio below one and make the gate LOOSER than the iid case, which is
+    not a direction this correction is allowed to move: the floor means
+    the HAC adjustment can only ever be conservative.
+
+    Returns 1.0 for a series too short to estimate the kernel.
+    """
+    arr = np.asarray(returns, dtype=float)
+    t = arr.size
+    if t < 3:
+        return 1.0
+    L = int(HAC_MIN_LAG if lag is None else max(lag, HAC_MIN_LAG))
+    # The kernel cannot reach past the sample.
+    L = min(L, t - 2)
+    if L < 1:
+        return 1.0
+
+    x = arr - arr.mean()
+    g0 = float(np.dot(x, x) / t)
+    if g0 <= 0 or not math.isfinite(g0):
+        return 1.0
+
+    lrv = g0
+    for k in range(1, L + 1):
+        gk = float(np.dot(x[k:], x[:-k]) / t)
+        lrv += 2.0 * (1.0 - k / (L + 1.0)) * gk
+
+    if not math.isfinite(lrv) or lrv <= 0:
+        return 1.0
+    return max(1.0, lrv / g0)
+
+
+def sampling_sr_var_annualised(
+    bars_per_year: float, t: int, lrv_ratio: float = 1.0
+) -> float:
+    """Sampling variance of the ANNUALISED Sharpe estimator.
+
+    ``V = (bars_per_year / (T - 1)) * lrv_ratio``.
+
+    The iid part is the same SE that
+    ``docs/gate_recalibration_audit_2026-06.md`` already uses for its own
+    S2 computation ("SE = sqrt(bpy/(T-1)) ~ 0.63-0.65"), so this makes the
+    runtime path agree with the audit instead of using a different and much
+    larger variance notion.
+    """
+    if t < 2:
+        raise DSRError(f"t must be >= 2 to form a sampling variance; got {t}")
+    return (float(bars_per_year) / (t - 1)) * float(lrv_ratio)
 
 
 # ── Result + exception ───────────────────────────────────────────────────────
@@ -172,6 +296,20 @@ class DSRResult:
     sr_zero_expected_per_bar: float
     sr_std_annualised: float
     sr_var_trials: float
+    # ── BK-0022 v3 fields (additive, defaulted so v2 callers are unaffected)
+    #: Which null produced `dsr`. NULL_V2_FAMILY or NULL_V3_SAMPLING_HAC.
+    null_model: str = NULL_V2_FAMILY
+    #: Newey-West inflation applied to eq.7's V and eq.9's variance.
+    #: 1.0 under v2 (no HAC correction), >= 1.0 under v3.
+    lrv_ratio: float = 1.0
+    #: Bartlett lag actually used (0 when no HAC correction was applied).
+    hac_lag: int = 0
+    #: Family trial count including this trial, before the BK-0001 allowance.
+    n_family: int = 0
+    #: The N actually fed to the Gumbel term (families.N_INTERIM_MULTIPLIER).
+    n_used: int = 0
+    #: DSR under the v2 family null, for the transition record; NaN if unset.
+    dsr_v2: float = float("nan")
 
 
 class DSRError(RuntimeError):
@@ -191,6 +329,9 @@ def deflated_sharpe(
     *,
     bars_per_year: float,
     sr_var_trials: float = 1.0,
+    null_model: Optional[str] = None,
+    hac_lag: Optional[int] = None,
+    n_family: int = 0,
 ) -> DSRResult:
     """Compute the Deflated Sharpe Ratio.
 
@@ -244,6 +385,16 @@ def deflated_sharpe(
         raise DSRError(
             f"sr_var_trials must be finite and ≥ 0; got {sr_var_trials}"
         )
+    # Resolved at CALL time (not frozen as a def-time default) so the
+    # active null can be pinned by setting DEFAULT_NULL_MODEL — which is how
+    # the legacy v2 tests keep asserting the v2 arithmetic they were written
+    # for, without this module having to carry two code paths at every site.
+    null_model = DEFAULT_NULL_MODEL if null_model is None else null_model
+    if null_model not in _VALID_NULL_MODELS:
+        raise DSRError(
+            f"unknown null_model {null_model!r}; expected one of "
+            f"{sorted(_VALID_NULL_MODELS)}"
+        )
     arr = np.asarray(returns, dtype=float)
     t = arr.size
     if t < _MIN_SAMPLE_SIZE:
@@ -261,12 +412,27 @@ def deflated_sharpe(
     sqrt_bpy = math.sqrt(bars_per_year)
     sr_pb = sr_candidate / sqrt_bpy
 
+    # 2b. Null-model selection (BK-0022). Under v3 the eq.7 variance is the
+    #     candidate's OWN sampling variance with a HAC inflation, and the
+    #     SAME inflation multiplies the eq.9 denominator variance. One
+    #     correction applied consistently to both terms is what makes the
+    #     required Sharpe scale exactly as sqrt(lrv_ratio).
+    if null_model == NULL_V3_SAMPLING_HAC:
+        lrv = newey_west_lrv_ratio(arr, hac_lag)
+        _want = HAC_MIN_LAG if hac_lag is None else max(int(hac_lag), HAC_MIN_LAG)
+        lag_used = int(min(max(_want, 1), max(t - 2, 1)))
+        sr_var_eq7 = sampling_sr_var_annualised(bars_per_year, t, lrv)
+    else:
+        lrv = 1.0
+        lag_used = 0
+        sr_var_eq7 = float(sr_var_trials)
+
     # 3. Higher moments (Pearson convention; Gaussian kurt = 3).
     skew = float(stats.skew(arr))
     kurt = float(stats.kurtosis(arr, fisher=False))
 
     # 4. SE of the per-bar SR estimator (BLP eq. 9).
-    sr_var = (
+    sr_var = lrv * (
         1.0
         - skew * sr_pb
         + (kurt - 1.0) / 4.0 * sr_pb ** 2
@@ -288,12 +454,7 @@ def deflated_sharpe(
         # deflate against a null Sharpe of zero.
         sr_zero_ann = 0.0
     else:
-        n = float(n_trials)
-        gumbel = (
-            (1.0 - _EULER_MASCHERONI) * stats.norm.ppf(1.0 - 1.0 / n)
-            + _EULER_MASCHERONI * stats.norm.ppf(1.0 - 1.0 / (n * math.e))
-        )
-        sr_zero_ann = math.sqrt(sr_var_trials) * gumbel
+        sr_zero_ann = math.sqrt(sr_var_eq7) * _gumbel_expected_max(n_trials)
     sr_zero_pb = sr_zero_ann / sqrt_bpy
 
     z_score = (sr_pb - sr_zero_pb) / sr_std_pb
@@ -312,8 +473,71 @@ def deflated_sharpe(
         sr_candidate_per_bar=float(sr_pb),
         sr_zero_expected_per_bar=float(sr_zero_pb),
         sr_std_annualised=float(sr_std_pb * sqrt_bpy),
-        sr_var_trials=float(sr_var_trials),
+        sr_var_trials=float(sr_var_eq7),
+        null_model=null_model,
+        lrv_ratio=float(lrv),
+        hac_lag=int(lag_used),
+        n_family=int(n_family),
+        n_used=int(n_trials),
     )
+
+
+def required_annual_sharpe_for_dsr(
+    n_trials: int,
+    *,
+    bars_per_year: float,
+    t: int,
+    lrv_ratio: float = 1.0,
+    sr_var_trials: Optional[float] = None,
+    null_model: Optional[str] = None,
+    dsr_target: float = 0.95,
+    skew: float = 0.0,
+    kurt: float = 3.0,
+) -> float:
+    """The minimum ANNUALISED Sharpe that reaches ``dsr_target``.
+
+    The gate inverted. This is the "bar" the BK-0022 investigation and the
+    pre-flight power gate both quote, and it lives here rather than in a
+    script so the number the gate enforces and the number a report claims
+    come from one implementation.
+
+    Under ``v3_sampling_hac`` the bar scales EXACTLY as
+    ``sqrt(lrv_ratio)``, because the HAC factor multiplies both eq.7's V
+    and eq.9's variance — that identity is what
+    ``test_bar_scales_as_sqrt_lrv`` pins.
+
+    ``skew=0, kurt=3`` is the Gaussian case; the moment terms shift the
+    result by O(sr_pb) and are negligible near SR = 0 (confirmed
+    numerically in ``test_moment_terms_are_negligible_near_zero``).
+    """
+    null_model = DEFAULT_NULL_MODEL if null_model is None else null_model
+    if null_model not in _VALID_NULL_MODELS:
+        raise DSRError(f"unknown null_model {null_model!r}")
+    if t < 2:
+        raise DSRError(f"t must be >= 2; got {t}")
+    sqrt_bpy = math.sqrt(bars_per_year)
+    z_req = float(stats.norm.ppf(dsr_target))
+
+    if null_model == NULL_V3_SAMPLING_HAC:
+        v_eq7 = sampling_sr_var_annualised(bars_per_year, t, lrv_ratio)
+        hac = float(lrv_ratio)
+    else:
+        if sr_var_trials is None:
+            raise DSRError("v2 requires an explicit sr_var_trials")
+        v_eq7 = float(sr_var_trials)
+        hac = 1.0
+
+    sr_zero_pb = (
+        0.0 if n_trials <= 1
+        else math.sqrt(max(v_eq7, 0.0)) * _gumbel_expected_max(n_trials) / sqrt_bpy
+    )
+
+    sr_pb = sr_zero_pb
+    for _ in range(60):
+        var_term = 1.0 - skew * sr_pb + (kurt - 1.0) / 4.0 * sr_pb ** 2
+        sr_std_pb = math.sqrt(hac * max(var_term, 1e-12) / (t - 1))
+        sr_pb = sr_zero_pb + z_req * sr_std_pb
+    return sr_pb * sqrt_bpy
 
 
 # ── CPCV adapter ─────────────────────────────────────────────────────────────
@@ -344,6 +568,9 @@ def dsr_from_cpcv_result(
     strategy_id: str,
     sr_candidate: float,
     bars_per_year: Optional[float] = None,
+    *,
+    null_model: Optional[str] = None,
+    hac_lag: Optional[int] = None,
 ) -> DSRResult:
     """Compute DSR from a CPCV block-Sharpe run plus trials.log lookup.
 
@@ -389,17 +616,70 @@ def dsr_from_cpcv_result(
     concat = np.concatenate(valid)
     bpy = _bars_per_year_from_cpcv(result, bars_per_year)
 
+    null_model = DEFAULT_NULL_MODEL if null_model is None else null_model
     stats_f = _families.family_sharpe_stats(strategy_id)
     # +1: the trial being deflated is itself part of the budget
     # (pre-append convention, same as the May-2026 trial scripts).
-    n_trials = max(stats_f.n_trials + 1, 1)
+    n_family = max(stats_f.n_trials + 1, 1)
+    # BK-0001 interim allowance; see families.N_INTERIM_MULTIPLIER.
+    n_used = n_family * _families.N_INTERIM_MULTIPLIER
 
-    return deflated_sharpe(
+    result = deflated_sharpe(
         sr_candidate=sr_candidate,
         returns=concat,
-        n_trials=n_trials,
+        n_trials=n_used if null_model == NULL_V3_SAMPLING_HAC else n_family,
         bars_per_year=bpy,
         sr_var_trials=stats_f.sr_var,
+        null_model=null_model,
+        hac_lag=hac_lag,
+        n_family=n_family,
+    )
+
+    # Compute the OLD null's value alongside, so every new row can carry
+    # both and the two nulls stay comparable without a schema change
+    # (BK-0022 rule 3). Never allowed to fail the trial: the v2 number is a
+    # transition record, not a gate.
+    dsr_v2 = float("nan")
+    if null_model == NULL_V3_SAMPLING_HAC:
+        try:
+            dsr_v2 = deflated_sharpe(
+                sr_candidate=sr_candidate,
+                returns=concat,
+                n_trials=n_family,
+                bars_per_year=bpy,
+                sr_var_trials=stats_f.sr_var,
+                null_model=NULL_V2_FAMILY,
+            ).dsr
+        except DSRError:
+            pass
+    return replace(result, dsr_v2=dsr_v2)
+
+
+def dsr_notes_marker(result: DSRResult) -> str:
+    """The BK-0022 rule-3 transition marker for a trial row's notes field.
+
+    Returns, e.g.::
+
+        dsr_null=v3_sampling_hac; lrv_ratio=1.0683; n_family=29; n_used=58;
+        dsr_v2=0.000000
+
+    Rule 3 requires every new row to record which null produced its DSR and
+    what the old rule would have said, so the two are on file together. That
+    is a NOTES convention rather than a trials.log schema change — the
+    schema is sacred and this needed none.
+
+    It lives here, not in each trial script, for the reason mandate D gives
+    about constraints that are not in the prompt: a format every caller
+    re-types is a format that drifts. One caller omitting ``dsr_v2`` would
+    silently break the comparability the rule exists to guarantee.
+    """
+    return (
+        f"dsr_null={result.null_model}; "
+        f"lrv_ratio={result.lrv_ratio:.4f}; "
+        f"hac_lag={result.hac_lag}; "
+        f"n_family={result.n_family}; "
+        f"n_used={result.n_used}; "
+        f"dsr_v2={result.dsr_v2:.6f}"
     )
 
 

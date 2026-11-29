@@ -58,6 +58,7 @@ from backtest.dsr import (
     bars_per_year_from_candle_hours,
     deflated_sharpe,
     min_track_record_length,
+    dsr_notes_marker,
 )
 from backtest import families as _families
 from backtest.verdict import compute_verdict, VerdictResult
@@ -757,7 +758,12 @@ def _run_strategy_final_gate(
     # variance.  bars_per_year is passed explicitly from the holdout
     # frame's own index (units fix).
     fam_stats = _families.family_sharpe_stats(strategy_id)
-    n_trials = max(fam_stats.n_trials + 1, 1)
+    # BK-0022 rule 2 (owner authorization 2026-11-29): the 2x BK-0001
+    # allowance. compute_verdict takes n_trials from its caller, so the
+    # doubling has to be applied here or a final_gate would be gated at a
+    # different N from the dev trial that preceded it.
+    n_family = max(fam_stats.n_trials + 1, 1)
+    n_trials = n_family * _families.N_INTERIM_MULTIPLIER
     bars_per_year = bars_per_year_from_candle_hours(
         _infer_candle_hours(primary_df)
     )
@@ -813,6 +819,19 @@ def _run_strategy_final_gate(
         "mintrl_required_at_eval": verdict.mintrl_required_at_eval,
         "baseline_sharpe_at_eval": verdict.baseline_sharpe_at_eval,
         "total_trades": int(result.metrics.total_trades),
+        # BK-0022 rule 3: which null produced this row's DSR. Built from a
+        # DSRResult computed with the SAME inputs compute_verdict used, so
+        # the marker cannot describe a different computation.
+        "notes": dsr_notes_marker(
+            deflated_sharpe(
+                sr_candidate=float(result.metrics.sharpe_ratio),
+                returns=returns,
+                n_trials=n_trials,
+                bars_per_year=bars_per_year,
+                sr_var_trials=fam_stats.sr_var,
+                n_family=n_family,
+            )
+        ),
     }
     # Per-bar persistence (gate spec v2): the audit's S4 holdout
     # bootstrap was BLOCKED because these series were never saved.

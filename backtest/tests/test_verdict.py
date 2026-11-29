@@ -21,6 +21,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from backtest import dsr as D
+
 from backtest.verdict import VerdictResult, compute_verdict
 
 
@@ -28,6 +30,27 @@ from backtest.verdict import VerdictResult, compute_verdict
 
 _BPY = 365.25 * 24  # 1h bars
 
+
+
+@pytest.fixture
+def pin_v2_null(monkeypatch):
+    """Pin the DSR null to v2 for tests that assert v2 ARITHMETIC.
+
+    BK-0022 changed the default null to `v3_sampling_hac` for every new
+    trial (owner authorization 2026-11-29, forward-only). The tests using
+    this fixture were written against the v2 family-variance rule and
+    several of them hand-pick `sr_var_trials` — including
+    `sr_var_trials=0.0`, the degenerate "no haircut at all" case that v3
+    exists to remove. Under v3 that parameter is ignored, so those
+    fixtures cannot express what they were built to express.
+
+    Pinning keeps them testing exactly what they were written to test:
+    the v2 formula, which stays reachable because existing rows must stay
+    reproducible. v3 coverage is NOT skipped — it lives in
+    `backtest/tests/test_dsr_v3_null.py`, plus the v3 end-to-end verdict
+    test in this file.
+    """
+    monkeypatch.setattr(D, "DEFAULT_NULL_MODEL", D.NULL_V2_FAMILY)
 
 def _flat_baseline_df(n_bars: int = 2001) -> pd.DataFrame:
     """All-100 close → pct_change = 0 → buy-and-hold Sharpe = 0.
@@ -74,7 +97,7 @@ def _gaussian_returns(t: int, seed: int = 0) -> np.ndarray:
 
 # ── Quality-gate composition ─────────────────────────────────────────────────
 
-def test_all_gates_pass_yields_keep():
+def test_all_gates_pass_yields_keep(pin_v2_null):
     """Strong claimed SR (4.0 ann) clears DSR>=0.95 at N=20 with a
     degenerate family variance (sr_zero=0); genuine alpha over a
     flat-drift noisy benchmark clears alpha+IR."""
@@ -466,7 +489,7 @@ def test_forensic_margins_match_components():
     )
 
 
-def test_family_variance_lookup_when_not_supplied(monkeypatch):
+def test_family_variance_lookup_when_not_supplied(pin_v2_null, monkeypatch):
     """sr_var_trials=None → family_sharpe_stats drives the eq.7
     scaling.  Stubbed to a known value; sr_zero must equal
     sqrt(V)×Gumbel(N)."""
@@ -512,7 +535,7 @@ def _keepable_kwargs(seed: int = 1) -> dict:
     )
 
 
-def test_legacy_call_no_signal_event_count_preserves_precondition_shape():
+def test_legacy_call_no_signal_event_count_preserves_precondition_shape(pin_v2_null):
     """Calling compute_verdict WITHOUT signal_event_count keeps the
     trade-count floor as the active precondition and leaves the
     Track-2 fields None."""
@@ -523,7 +546,7 @@ def test_legacy_call_no_signal_event_count_preserves_precondition_shape():
     assert out.signal_event_count_pass is None
 
 
-def test_signal_event_count_above_floor_passes_precondition():
+def test_signal_event_count_above_floor_passes_precondition(pin_v2_null):
     """Two-leg path: signal_event_count drives the precondition.  When
     it's above the floor the precondition gate passes regardless of
     whether trade-count is below its (unused) floor."""
@@ -600,3 +623,37 @@ def test_legacy_trials_log_rows_parse_under_new_schema():
     assert len(rows) > 0, (
         "regression snapshot expected at least one row in trials.log"
     )
+
+def test_v3_null_end_to_end_can_still_yield_keep():
+    """The verdict tree must still be able to say "keep" under the LIVE v3
+    null, not only under the pinned v2 fixtures above.
+
+    Without this, every verdict test would assert v2 behaviour and the
+    production path would be untested — the shape of gap that
+    `.claude/rules/vertical_slice_loops.md` calls a check certifying the
+    thing it was meant to catch.
+
+    The sample is deliberately LONG (~6 years of hourly bars). Under v3 the
+    eq.7 variance is the candidate's own sampling variance, so a short
+    window raises the bar rather than lowering it: the 2000-bar fixtures
+    used elsewhere in this file are 83 days, from which an annualised
+    Sharpe genuinely cannot be measured. That v3 is STRICTER on short
+    samples is the correction working, not a regression.
+    """
+    bdf = _noisy_baseline_df(n_bars=52_561)   # ~6 years of hourly bars
+    rb = _benchmark_rets(bdf)
+    rs = _alpha_strategy_returns(rb, seed=21)
+    out = compute_verdict(
+        strategy_id="VWAP",
+        sr_candidate=4.0,
+        returns=rs,
+        total_trades=400,
+        baseline_df=bdf,
+        n_trials=20,
+        neutral=False,
+    )
+    assert out.dsr >= 0.95, (
+        f"v3 could not pass a 4.0 Sharpe over {len(rs)} bars; dsr={out.dsr}"
+    )
+    assert out.mt_mean_pass is True
+    assert out.verdict in ("keep", "retire")   # baseline gate is separate

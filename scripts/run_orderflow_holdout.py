@@ -41,7 +41,11 @@ sys.path.insert(0, str(ROOT))
 import backtest.holdout as _holdout  # noqa: E402
 from backtest import families as _families  # noqa: E402
 from backtest import trials as _trials  # noqa: E402
-from backtest.dsr import bars_per_year_for_timeframe  # noqa: E402
+from backtest.dsr import (  # noqa: E402
+    bars_per_year_for_timeframe,
+    deflated_sharpe,
+    dsr_notes_marker,
+)
 from backtest.verdict import compute_verdict  # noqa: E402
 from data.orderflow_costs import MIN_SLIPPAGE_TICKS, TICK_SIZE  # noqa: E402
 from data.orderflow_frame import base_symbol  # noqa: E402
@@ -124,16 +128,42 @@ def run_one(strategy_id: str, out_dir: Path) -> dict:
     res = std["result"]
     returns = res.equity_curve.pct_change().dropna().values.astype(float)
     fam = _families.family_sharpe_stats(strategy_id)
+    # BK-0022 rule 2. The 2x BK-0001 allowance lives inside
+    # dsr_from_cpcv_result, but compute_verdict takes n_trials from ITS
+    # CALLER and calls deflated_sharpe directly — so a final_gate would
+    # otherwise be gated at the un-doubled N while a dev trial was gated at
+    # 2N. Applying it here keeps the two stages on the same null.
+    n_family = max(fam.n_trials + 1, 1)
+    n_used = n_family * _families.N_INTERIM_MULTIPLIER
     verdict = compute_verdict(
         strategy_id=strategy_id,
         sr_candidate=float(res.metrics.sharpe_ratio),
         returns=returns,
         total_trades=int(res.metrics.total_trades),
         baseline_df=holdout_df,
-        n_trials=max(fam.n_trials + 1, 1),
+        n_trials=n_used,
         bars_per_year=bpy,
         sr_var_trials=fam.sr_var,
     )
+    # Rebuild the DSRResult for the rule-3 notes marker, with the SAME
+    # inputs compute_verdict used, then assert the two agree. A marker that
+    # described a different computation from the one that produced the
+    # verdict would be worse than no marker.
+    _dsr_for_marker = deflated_sharpe(
+        sr_candidate=float(res.metrics.sharpe_ratio),
+        returns=returns,
+        n_trials=n_used,
+        bars_per_year=bpy,
+        sr_var_trials=fam.sr_var,
+        n_family=n_family,
+    )
+    if math.isfinite(verdict.dsr) and not math.isclose(
+        _dsr_for_marker.dsr, verdict.dsr, rel_tol=1e-9, abs_tol=1e-12
+    ):
+        raise AssertionError(
+            f"notes-marker DSR {_dsr_for_marker.dsr} disagrees with the "
+            f"verdict's {verdict.dsr}; the marker would misdescribe the row"
+        )
     dsr_holdout = (
         float(verdict.dsr) if not math.isnan(verdict.dsr) else float("nan")
     )
@@ -177,7 +207,9 @@ def run_one(strategy_id: str, out_dir: Path) -> dict:
             "criterion was established UNREACHABLE for this family before "
             "any trial ran (dev annualised SR of 6.00 required; see "
             "research/orderflow_lab_power_preflight.json and BK-0022), so "
-            "dsr_holdout is forensic here, not the gate."
+            "dsr_holdout is forensic here, not the gate. "
+            # BK-0022 rule 3.
+            + dsr_notes_marker(_dsr_for_marker)
         ),
     }
     per_bar = res.equity_curve.pct_change().dropna()

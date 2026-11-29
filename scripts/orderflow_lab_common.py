@@ -69,7 +69,11 @@ import paper_trading.simulator as _sim  # noqa: E402
 from backtest import trials as _trials  # noqa: E402
 from backtest.cpcv import CPCVConfig, run_cpcv  # noqa: E402
 from backtest.cpcv_common import CPCVError  # noqa: E402
-from backtest.dsr import bars_per_year_for_timeframe, dsr_from_cpcv_result  # noqa: E402
+from backtest.dsr import (  # noqa: E402
+    bars_per_year_for_timeframe,
+    dsr_from_cpcv_result,
+    dsr_notes_marker,
+)
 from backtest.engine import BacktestEngine  # noqa: E402
 from backtest.holdout import load_dev, load_manifest  # noqa: E402
 from backtest.verdict import compute_verdict  # noqa: E402
@@ -490,7 +494,11 @@ def run_attempt(strategy_id: str, out_dir: Optional[Path] = None) -> dict:
         f"CPCV purge/embargo {CPCV_PURGE_BARS}/{CPCV_EMBARGO_BARS} bars "
         "(Phase 4.E ran 0/0; on an intraday substrate that is a leak). "
         f"Notional cap bound on {std['diagnostics']['n_notional_capped']} of "
-        f"{std['diagnostics']['n_signals']} signals."
+        f"{std['diagnostics']['n_signals']} signals. "
+        # BK-0022 rule 3: which null produced this row's DSR, and what the
+        # old rule would have said, so the two stay comparable without a
+        # trials.log schema change.
+        + dsr_notes_marker(std["dsr"]) + "."
     )
 
     event = {
