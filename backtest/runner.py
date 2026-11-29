@@ -763,7 +763,7 @@ def _run_strategy_final_gate(
     # doubling has to be applied here or a final_gate would be gated at a
     # different N from the dev trial that preceded it.
     n_family = max(fam_stats.n_trials + 1, 1)
-    n_trials = n_family * _families.N_INTERIM_MULTIPLIER
+    n_trials = _families.n_trials_allowance(fam_stats.family, n_family)
     bars_per_year = bars_per_year_from_candle_hours(
         _infer_candle_hours(primary_df)
     )

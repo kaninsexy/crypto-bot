@@ -35,6 +35,16 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from backtest.gate_config import (  # noqa: E402
+    GATE_VERSION,
+    GATE_VERSION_NOTE,
+    MAX_DRAWDOWN_PCT,
+    MIN_NET_SHARPE_1X,
+    MIN_NET_SHARPE_2X,
+    MIN_PROFIT_FACTOR,
+    MIN_TRADES,
+    evaluate_economic_gate,
+)
 from backtest.reality_check import align_performance, reality_check  # noqa: E402
 from scripts.orderflow_lab_common import (  # noqa: E402
     CPCV_PURGE_BARS,
@@ -59,20 +69,38 @@ RC_BLOCK_MEAN = float(CPCV_PURGE_BARS)   # 48 bars, the longest time stop
 RC_BOOTSTRAP = 2000
 RC_SEED = 20261128
 
-# Owner pass criteria (section 3).
-MIN_TRADES = 200
-MIN_PROFIT_FACTOR = 1.2
-MAX_DRAWDOWN_PCT = 30.0
+# Thresholds now live in backtest/gate_config.py, versioned and dated.
+# They used to be module constants here, which made them invisible to any
+# other runner and impossible to version — and since BK-0022 removed the
+# accidental economic bar the old DSR null supplied, these criteria are
+# load-bearing in a way they were not before.
 
 
-def _criteria(x: dict) -> dict:
-    """Apply the owner's numeric criteria to one cost level's metrics."""
-    return {
-        "net_profit_positive": bool(x["net_profit_usdt"] > 0),
-        "profit_factor_ok": bool(x["profit_factor"] >= MIN_PROFIT_FACTOR),
-        "trade_count_ok": bool(x["n_trades"] >= MIN_TRADES),
-        "drawdown_ok": bool(x["max_drawdown_pct"] <= MAX_DRAWDOWN_PCT),
-    }
+def _criteria(
+    x: dict,
+    *,
+    sharpe_1x: float = float("nan"),
+    sharpe_2x: float = float("nan"),
+    strategy_equity=None,
+    benchmark_close=None,
+    bars_per_year: float = 0.0,
+) -> dict:
+    """Apply the versioned economic gate to one cost level's metrics."""
+    res = evaluate_economic_gate(
+        net_profit_usdt=x["net_profit_usdt"],
+        profit_factor=x["profit_factor"],
+        n_trades=x["n_trades"],
+        max_dd_pct=x["max_drawdown_pct"],
+        sharpe_1x=sharpe_1x,
+        sharpe_2x=sharpe_2x,
+        strategy_equity=strategy_equity,
+        benchmark_close=benchmark_close,
+        bars_per_year=bars_per_year,
+    )
+    out = dict(res["criteria"])
+    out["_values"] = res["values"]
+    out["_all_pass"] = res["all_pass"]
+    return out
 
 
 def summarise(results: dict[str, dict]) -> dict:
@@ -86,8 +114,10 @@ def summarise(results: dict[str, dict]) -> dict:
             if r is None or "x1" not in r:
                 per_sym[sym] = {"present": False}
                 continue
-            c1 = _criteria(r["x1"])
-            c2 = _criteria(r["x2"])
+            s1 = r["x1"].get("net_sharpe", float("nan"))
+            s2 = r["x2"].get("net_sharpe", float("nan"))
+            c1 = _criteria(r["x1"], sharpe_1x=s1, sharpe_2x=s2)
+            c2 = _criteria(r["x2"], sharpe_1x=s1, sharpe_2x=s2)
             per_sym[sym] = {
                 "present": True,
                 "x1": {**{k: r["x1"][k] for k in (
@@ -95,11 +125,11 @@ def summarise(results: dict[str, dict]) -> dict:
                     "max_drawdown_pct", "n_trades", "win_rate_pct",
                     "total_fees_usdt", "total_funding_usdt",
                     "total_slippage_usdt", "worst_losing_streak_usdt",
-                )}, "criteria": c1, "all_pass": all(c1.values())},
+                )}, "criteria": c1, "all_pass": bool(c1["_all_pass"])},
                 "x2": {**{k: r["x2"][k] for k in (
                     "sharpe", "dsr", "net_profit_usdt", "profit_factor",
                     "max_drawdown_pct", "n_trades",
-                )}, "criteria": c2, "all_pass": all(c2.values())},
+                )}, "criteria": c2, "all_pass": bool(c2["_all_pass"])},
                 "dev_verdict": r["dev_verdict"],
             }
         both = [per_sym[s] for s in ("BTC", "ETH")]
@@ -221,9 +251,13 @@ def main() -> int:
         "survivors": survivors,
         "reality_check": rc_payload,
         "criteria": {
+            "gate_version": GATE_VERSION,
+            "gate_version_note": GATE_VERSION_NOTE,
             "min_trades": MIN_TRADES,
             "min_profit_factor": MIN_PROFIT_FACTOR,
             "max_drawdown_pct": MAX_DRAWDOWN_PCT,
+            "min_net_sharpe_1x": MIN_NET_SHARPE_1X,
+            "min_net_sharpe_2x": MIN_NET_SHARPE_2X,
         },
     }
     (out_dir / "_batch_summary.json").write_text(

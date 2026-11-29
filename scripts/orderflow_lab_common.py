@@ -75,6 +75,11 @@ from backtest.dsr import (  # noqa: E402
     dsr_notes_marker,
 )
 from backtest.engine import BacktestEngine  # noqa: E402
+from backtest.gate_config import (  # noqa: E402
+    GATE_VERSION,
+    annualised_sharpe,
+    assert_per_bar_series_persisted,
+)
 from backtest.holdout import load_dev, load_manifest  # noqa: E402
 from backtest.verdict import compute_verdict  # noqa: E402
 from data.orderflow_costs import (  # noqa: E402
@@ -292,6 +297,38 @@ def _metrics(
     }
 
 
+def _median_hold_bars(trades: list, timeframe: str) -> int:
+    """Median trade holding time, in BARS of the signal timeframe.
+
+    Returns 0 for an empty trade list, which leaves the 48-bar floor in
+    charge rather than silently shrinking the lag.
+    """
+    if not trades:
+        return 0
+    hours = _TIMEFRAME_HOURS_LOCAL.get(timeframe)
+    if not hours:
+        return 0
+    spans = []
+    for t in trades:
+        try:
+            e = pd.Timestamp(t.entry_time)
+            x = pd.Timestamp(t.exit_time)
+        except Exception:  # noqa: BLE001
+            continue
+        if pd.isna(e) or pd.isna(x) or x < e:
+            continue
+        spans.append((x - e).total_seconds() / 3600.0 / hours)
+    if not spans:
+        return 0
+    return int(max(1, round(float(np.median(spans)))))
+
+
+_TIMEFRAME_HOURS_LOCAL: dict[str, float] = {
+    "1m": 1 / 60, "5m": 5 / 60, "15m": 0.25, "30m": 0.5, "1h": 1.0,
+    "2h": 2.0, "4h": 4.0, "8h": 8.0, "12h": 12.0, "1d": 24.0,
+}
+
+
 def _factory(strategy_id: str, symbol: str, timeframe: str):
     cls, use_f = SETUP_REGISTRY[_setup_key(strategy_id)]
 
@@ -350,10 +387,16 @@ def evaluate(
     )
     sr = float(headline.metrics.sharpe_ratio)
 
+    # Rule 1's Bartlett lag is max(48 bars, MEDIAN HOLDING TIME in bars).
+    # Measured from the headline run's own trade list rather than assumed,
+    # and carried onto the trial row so a later LRV re-measurement can use
+    # the same lag this trial was gated with.
+    median_hold = _median_hold_bars(headline.trade_history, timeframe)
     n_trials_pre = _trials.count_trials_for_dsr(strategy_id)
     dsr_res = dsr_from_cpcv_result(
         result=cpcv_result, strategy_id=strategy_id,
         sr_candidate=sr, bars_per_year=bpy,
+        median_hold_bars=median_hold,
     )
     valid = [r for r in cpcv_result.per_block_returns if r.size > 0]
     concat = np.concatenate(valid) if valid else np.array([])
@@ -366,6 +409,9 @@ def evaluate(
     return {
         "multiplier": multiplier,
         "sharpe": sr,
+        "net_sharpe": annualised_sharpe(headline.equity_curve, bpy),
+        "equity": headline.equity_curve,
+        "median_hold_bars": median_hold,
         "metrics": met,
         "funding": funding_stats,
         "cpcv": cpcv_result,
@@ -429,6 +475,7 @@ def run_attempt(strategy_id: str, out_dir: Optional[Path] = None) -> dict:
         "cpcv_embargo_bars": CPCV_EMBARGO_BARS,
         "next_candle_fill": True,
         "fees_verified_on": VERIFIED_ON,
+        "gate_version": GATE_VERSION,
     })
 
     print("=" * 72)
@@ -536,6 +583,10 @@ def run_attempt(strategy_id: str, out_dir: Optional[Path] = None) -> dict:
         per_bar_returns=std["block_returns"],
         per_bar_benchmark=dev_df["close"].pct_change().dropna().values.astype(float),
     )
+    # Item 1 (2026-11-29): the per-bar series must actually be on disk.
+    # lrv_ratio=1.0 is the FLOOR, so a missing series would silently buy
+    # this design the loosest available gate.
+    assert_per_bar_series_persisted(event["trial_id"])
     print(f"  trial row {event['trial_id']} params_hash={event['params_hash']}")
 
     summary = {

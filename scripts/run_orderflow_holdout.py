@@ -134,7 +134,7 @@ def run_one(strategy_id: str, out_dir: Path) -> dict:
     # otherwise be gated at the un-doubled N while a dev trial was gated at
     # 2N. Applying it here keeps the two stages on the same null.
     n_family = max(fam.n_trials + 1, 1)
-    n_used = n_family * _families.N_INTERIM_MULTIPLIER
+    n_used = _families.n_trials_allowance(fam.family, n_family)
     verdict = compute_verdict(
         strategy_id=strategy_id,
         sr_candidate=float(res.metrics.sharpe_ratio),

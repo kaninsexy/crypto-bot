@@ -304,6 +304,9 @@ class DSRResult:
     lrv_ratio: float = 1.0
     #: Bartlett lag actually used (0 when no HAC correction was applied).
     hac_lag: int = 0
+    #: Median trade holding time in bars, as supplied by the caller. Feeds
+    #: the lag via max(HAC_MIN_LAG, median_hold_bars); 0 when unknown.
+    median_hold_bars: int = 0
     #: Family trial count including this trial, before the BK-0001 allowance.
     n_family: int = 0
     #: The N actually fed to the Gumbel term (families.N_INTERIM_MULTIPLIER).
@@ -331,6 +334,7 @@ def deflated_sharpe(
     sr_var_trials: float = 1.0,
     null_model: Optional[str] = None,
     hac_lag: Optional[int] = None,
+    median_hold_bars: int = 0,
     n_family: int = 0,
 ) -> DSRResult:
     """Compute the Deflated Sharpe Ratio.
@@ -418,8 +422,16 @@ def deflated_sharpe(
     #     correction applied consistently to both terms is what makes the
     #     required Sharpe scale exactly as sqrt(lrv_ratio).
     if null_model == NULL_V3_SAMPLING_HAC:
-        lrv = newey_west_lrv_ratio(arr, hac_lag)
-        _want = HAC_MIN_LAG if hac_lag is None else max(int(hac_lag), HAC_MIN_LAG)
+        # Rule 1's lag is max(48 bars, MEDIAN TRADE HOLDING TIME in bars).
+        # The 48-bar floor binds for a fast design, but the median-hold term
+        # is what covers a slower one: a 15m strategy holding over 12h, or a
+        # 1h trend strategy holding over 2 days, both exceed 48 BARS, and a
+        # Bartlett lag shorter than one holding period cannot see the
+        # autocorrelation that holding induces.
+        _want = max(HAC_MIN_LAG, int(median_hold_bars or 0))
+        if hac_lag is not None:
+            _want = max(_want, int(hac_lag))
+        lrv = newey_west_lrv_ratio(arr, _want)
         lag_used = int(min(max(_want, 1), max(t - 2, 1)))
         sr_var_eq7 = sampling_sr_var_annualised(bars_per_year, t, lrv)
     else:
@@ -477,6 +489,7 @@ def deflated_sharpe(
         null_model=null_model,
         lrv_ratio=float(lrv),
         hac_lag=int(lag_used),
+        median_hold_bars=int(median_hold_bars or 0),
         n_family=int(n_family),
         n_used=int(n_trials),
     )
@@ -571,6 +584,7 @@ def dsr_from_cpcv_result(
     *,
     null_model: Optional[str] = None,
     hac_lag: Optional[int] = None,
+    median_hold_bars: int = 0,
 ) -> DSRResult:
     """Compute DSR from a CPCV block-Sharpe run plus trials.log lookup.
 
@@ -621,8 +635,9 @@ def dsr_from_cpcv_result(
     # +1: the trial being deflated is itself part of the budget
     # (pre-append convention, same as the May-2026 trial scripts).
     n_family = max(stats_f.n_trials + 1, 1)
-    # BK-0001 interim allowance; see families.N_INTERIM_MULTIPLIER.
-    n_used = n_family * _families.N_INTERIM_MULTIPLIER
+    # BK-0001 allowance, now PER FAMILY and permanent; see
+    # families.n_trials_allowance.
+    n_used = _families.n_trials_allowance(stats_f.family, n_family)
 
     result = deflated_sharpe(
         sr_candidate=sr_candidate,
@@ -632,6 +647,7 @@ def dsr_from_cpcv_result(
         sr_var_trials=stats_f.sr_var,
         null_model=null_model,
         hac_lag=hac_lag,
+        median_hold_bars=median_hold_bars,
         n_family=n_family,
     )
 
@@ -660,8 +676,8 @@ def dsr_notes_marker(result: DSRResult) -> str:
 
     Returns, e.g.::
 
-        dsr_null=v3_sampling_hac; lrv_ratio=1.0683; n_family=29; n_used=58;
-        dsr_v2=0.000000
+        dsr_null=v3_sampling_hac; lrv_ratio=1.0683; hac_lag=48;
+        median_hold_bars=9; n_family=29; n_used=58; dsr_v2=0.000000
 
     Rule 3 requires every new row to record which null produced its DSR and
     what the old rule would have said, so the two are on file together. That
@@ -677,6 +693,7 @@ def dsr_notes_marker(result: DSRResult) -> str:
         f"dsr_null={result.null_model}; "
         f"lrv_ratio={result.lrv_ratio:.4f}; "
         f"hac_lag={result.hac_lag}; "
+        f"median_hold_bars={result.median_hold_bars}; "
         f"n_family={result.n_family}; "
         f"n_used={result.n_used}; "
         f"dsr_v2={result.dsr_v2:.6f}"

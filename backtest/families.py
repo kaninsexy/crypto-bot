@@ -34,22 +34,65 @@ from backtest.logs import iter_jsonl_filtered
 # mirroring backtest/trials.py convention.
 _FAMILIES_PATH: Path = Path("backtest/strategy_families.json")
 
-#: Interim multiplier on the family trial count, owner-authorized 2026-11-29
-#: with the BK-0022 v3 null.
+#: BK-0001 N allowance — PERMANENT as of 2026-11-29 (owner authorization).
 #:
-#: BK-0001 (critical, open) records that the Mac/PC trials.log split
-#: UNDERSTATES the multiple-testing count: rows written on the Mac are absent
-#: from this file, so `family_sharpe_stats().n_trials` is a lower bound on how
-#: many times the family was actually tried. The v3 null shrinks the eq.7
-#: VARIANCE term, and shrinking the variance while the COUNT is already
-#: understated would let two laxities compound. Doubling N is the interim
-#: allowance that stops that.
+#: BK-0001: every trials.log row before 2026-05-05 exists only on the Mac
+#: file, so `family_sharpe_stats().n_trials` is a LOWER BOUND on how many
+#: times a family was actually tried. The v3 null (BK-0022) shrinks the eq.7
+#: VARIANCE term, and shrinking the variance while the COUNT is understated
+#: would let two laxities compound.
 #:
-#: It is cheap: the Gumbel term grows like sqrt(2*ln N), so doubling N moves
-#: the bar by only ~+0.14 annualised Sharpe at N ~ 29. Remove this when
-#: BK-0001 closes (it needs Kanin's Mac to merge the missing rows), not
-#: before.
+#: The merge is not available: `imports/` holds no Mac copy (checked
+#: 2026-11-29), and trials.log is a sacred-harness file whose merge is
+#: human-only in any case. So the allowance is permanent rather than
+#: interim, and BK-0001 stays open as "partially resolved by allowance".
+#:
+#:     allowance = ceil(max(2 * N_family, N_family + 1.5 * estimated_missing))
+#:
+#: `estimated_missing` is the count of pre-2026-05-05 trials the docs name
+#: explicitly: the ten Phase 3c dev_cpcv verdicts dated 2026-04-26, one per
+#: original-portfolio strategy, distributed by this taxonomy. BearShort's
+#: pre-fix row is NOT counted — the docs record it as superseded, and
+#: `count_trials_for_dsr` excludes superseded rows, so it never contributed
+#: to N. Smoke rows are not counted either, for the same reason.
+#:
+#: It is a FLOOR, not a guess at the truth: a pre-2026-05-05 trial that was
+#: run but never written up is invisible to it. The 1.5x factor covers that
+#: gap; the 2x floor covers a family the docs say nothing about.
+#:
+#: Recompute and re-derive at any time:
+#:     python scripts/bk0001_missing_trials_estimate.py
+ESTIMATED_MISSING_PRE_20260505: dict[str, int] = {
+    # trend-tsmom: Supertrend, Breakout, TrendFollowing, BearShort,
+    # VolatilityBreakout.
+    "trend-tsmom": 5,
+    # reversal: MeanReversion, VWAP.
+    "reversal": 2,
+    # other: DCA, GridTrading.
+    "other": 2,
+    # cs-momentum-rotation: DualMomentum.
+    "cs-momentum-rotation": 1,
+}
+
+#: The floor factor. Applies to every family, including those with no
+#: documented missing trials.
 N_INTERIM_MULTIPLIER: int = 2
+
+
+def n_trials_allowance(family: str | None, n_family: int) -> int:
+    """The N to feed BLP eq.7, given a family and its trial count + 1.
+
+    ``ceil(max(2 * n_family, n_family + 1.5 * estimated_missing))``.
+
+    Applied by `dsr.dsr_from_cpcv_result` and by every final-gate caller.
+    It has to be applied at the CALLER for the final-gate path, because
+    `verdict.compute_verdict` takes `n_trials` from its caller and calls
+    `deflated_sharpe` directly — otherwise a final_gate would be gated at
+    a different N from the dev trial that preceded it.
+    """
+    est = ESTIMATED_MISSING_PRE_20260505.get(family or "", 0)
+    n = max(int(n_family), 1)
+    return int(math.ceil(max(N_INTERIM_MULTIPLIER * n, n + 1.5 * est)))
 
 _VALID_FAMILIES: frozenset[str] = frozenset({
     "cs-momentum-rotation",

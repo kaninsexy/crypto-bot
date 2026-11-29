@@ -578,3 +578,56 @@ BK-0019, BK-0020, BK-0021, BK-0022, BK-0023.
 
 MASTER_PLAN.md is NOT updated — a new batch is a new strategy CATEGORY,
 which is human-only.
+
+## Gate configuration — v2-economic-2026-11-29 (+ BK-0022 v3 null)
+
+Owner decision Kanin 2026-11, authorized 2026-11-29. **Forward-only: no
+existing verdict is revisited.** Config: `backtest/gate_config.py`.
+
+**Economic gate (now load-bearing).** BK-0022's v3 null removed the
+accidental economic bar the old inflated DSR null used to supply, so these
+criteria are the only thing between a statistically-clean-but-pointless
+design and a paper deploy:
+
+- max drawdown cap **30% -> 50%** (owner tolerance: any loss under 50% is
+  acceptable if the expected profit is data-backed);
+- NEW net annualised Sharpe **>= 0.5 at 1x costs AND > 0 at 2x**;
+- NEW must **beat BTC buy-and-hold on Sharpe OR on Calmar** (net CAGR /
+  max drawdown) over the same dev window;
+- unchanged: profit factor >= 1.2, the 200-trade floor, the Reality Check,
+  holdout single-access.
+
+**PROVISIONAL family bars — read before trusting a DSR number.** The v3
+null scales eq.7 by a Newey-West LRV ratio measured on the trial's own
+per-bar return series. Four of eight families have **no persisted series
+at all**, so their ratio is an ASSUMED 1.0 — and **1.0 is the FLOOR, the
+least strict value available, not a conservative default.** A family with
+no series therefore gets the loosest possible gate. Those bars are marked
+**PROVISIONAL** in `docs/bk0022_v2_v3_table.md`:
+
+| family | lrv coverage | bar v3 | status |
+|---|---|---|---|
+| `microstructure-orderflow` | 28/28 | 2.08 | measured |
+| `cs-momentum-rotation` | 2/7 | 1.66 | measured |
+| `sentiment-attention` | 2/5 | 1.66 | measured (lrv 1.80) |
+| `carry` | 1/4 | 1.68 | measured |
+| `reversal` | 0/8 | 1.68 | **PROVISIONAL** |
+| `trend-tsmom` | 0/2 | 2.23 | **PROVISIONAL** |
+| `microstructure-flow` | 0/1 | 1.30 | **PROVISIONAL** |
+| `seasonality` | 0/1 | 1.30 | **PROVISIONAL** |
+
+**From 2026-11-29 every new trial MUST persist its per-bar dev return
+series.** A trial whose series is missing fails pre-flight
+(`gate_config.assert_per_bar_series_persisted`).
+
+**BK-0001 N allowance, now PERMANENT and PER FAMILY.** No Mac trials.log
+exists at `imports/` (checked 2026-11-29) and the merge is human-only, so
+the allowance replaces it rather than bridging to it:
+`allowance = ceil(max(2*N_family, N_family + 1.5*estimated_missing))`.
+`estimated_missing` counts the ten Phase 3c dev_cpcv verdicts of
+2026-04-26 the docs name explicitly — trend-tsmom 5, reversal 2, other 2,
+cs-momentum-rotation 1 — excluding BearShort's superseded pre-fix row and
+all smoke rows, neither of which the gate counts. It is a FLOOR: a trial
+run but never written up is invisible to it. Reproduce with
+`python scripts/bk0001_missing_trials_estimate.py`. BK-0001 stays open as
+"partially resolved by allowance"; BK-0022 closes with this change.
