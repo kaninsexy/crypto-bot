@@ -47,6 +47,19 @@ import re
 #   ^\.claude/hooks/.*\.py$    — an agent must not neuter a hook by editing it.
 #   ^\.claude/rules/.*         — nor soften its own rules.
 #   ^schemas/.*\.schema\.json$ — nor soften its own gate's contracts.
+# Plus the COMMIT layer, added 2026-12-02 under owner pre-authorization
+# (BK-0031). The guard layer guarded itself at layers 1-3 of
+# ``.claude/rules/escalation.md`` 13.4 and left layer 4 — the git hooks — at
+# Tier 3, freely agent-editable. An agent that wanted to stop being gated
+# could therefore edit ``.githooks/pre-commit`` instead of
+# ``.claude/hooks/*.py`` and no guard would object; that is literally how
+# BK-0030's fix reached the commit hook without pre-authorization. The
+# additions cover the chain a commit actually runs through: the git hooks, the
+# queue validator they invoke, the script they delegate the sacred decision
+# to, the Mandate L gate, the bypass detector that vouches for the run
+# afterwards, and the installer that wires all of it into ``.git/hooks`` —
+# because an installer left editable can re-install a gate-less shim and undo
+# every one of the others.
 SACRED_PATTERNS: tuple[str, ...] = (
     # (b) constitution documents
     r"^CLAUDE\.md$",
@@ -66,6 +79,23 @@ SACRED_PATTERNS: tuple[str, ...] = (
     r"^\.claude/hooks/.*\.py$",
     r"^schemas/.*\.schema\.json$",
     r"^\.memory/T3_procedural/.*",
+    # the commit layer guarding itself (BK-0031). escalation.md 13.4's
+    # layer 4: the gates, what they delegate to, and what installs them.
+    r"^\.githooks/.*",
+    r"^\.claude/hooks/pre-commit-queue-validate\.sh$",
+    r"^scripts/sacred_scope\.py$",
+    r"^scripts/pre_commit_backlog_check\.sh$",
+    r"^scripts/post_commit_verify\.sh$",
+    r"^scripts/install_git_hooks\.sh$",
+    # 2026-12-03, owner pre-authorization (follow-up loop STAGE 0):
+    # the push script, and every LIVE bash hook. ``^\.claude/hooks/.*\.py$``
+    # left the ten top-level .sh hooks editable although the comment above
+    # it says "an agent must not neuter a hook by editing it" — an artifact
+    # of the 2026-09-02 port, not a decision. ``[^/]+`` keeps it to the
+    # live directory: ``_archive_bash_2026-09/`` holds retired hooks that
+    # nothing wires, and stays Tier 3.
+    r"^scripts/post_commit_sync\.sh$",
+    r"^\.claude/hooks/[^/]+\.sh$",
     # credentials — CLAUDE.md "Human only": never edited or copied by an agent
     r"^\.env(\..+)?$",
     r".*\.crypto-bot\.env$",

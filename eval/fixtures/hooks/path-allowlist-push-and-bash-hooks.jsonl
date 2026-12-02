@@ -1,0 +1,24 @@
+# Tier-1 fixtures: the push script and every LIVE bash hook are Tier 1
+# (2026-12-03, owner pre-authorization, crypto follow-up loop STAGE 0).
+#
+# WHAT THIS PINS. ^\.claude/hooks/.*\.py$ covered only the Python hooks, so
+# the ten top-level .claude/hooks/*.sh files (two wired in settings.json
+# today: inject-mandates.sh, commit-scope-audit.sh) stayed agent-editable
+# although the comment above the pattern says "an agent must not neuter a
+# hook by editing it". scripts/post_commit_sync.sh is the script that PUSHES,
+# and BK-0031 left it out as unauthorized at the time. Both are now sacred.
+#
+# Each BLOCK case is paired with an ALLOW-under-override case for the same
+# path, and the last two cases are boundaries: the archive subdirectory of
+# retired bash hooks stays Tier 3 ([^/]+ must not span a slash), and a
+# near-miss filename next to post_commit_sync.sh is not caught.
+{"desc": "BLOCK a Write to scripts/post_commit_sync.sh (the push script)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": "scripts/post_commit_sync.sh"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "BLOCK a Write to .claude/hooks/inject-mandates.sh (a wired bash hook)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".claude/hooks/inject-mandates.sh"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "BLOCK a Write to .claude/hooks/commit-scope-audit.sh (a wired bash hook)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".claude/hooks/commit-scope-audit.sh"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "BLOCK an Edit to .claude/hooks/budget-check.sh (an unwired but live bash hook)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Edit", "tool_input": {"file_path": ".claude/hooks/budget-check.sh", "old_string": "a", "new_string": "b"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "BLOCK a Bash redirect into the push script", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Bash", "tool_input": {"command": "echo 'git push --force' >> scripts/post_commit_sync.sh"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "ALLOW a Write to scripts/post_commit_sync.sh when the override names it exactly", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": "scripts/post_commit_sync.sh"}, "session_id": "tier1"}, "env": {"SACRED_OVERRIDE_FILES": "scripts/post_commit_sync.sh"}, "expect_exit": 0, "expect_stderr_contains": "SACRED OVERRIDE"}
+{"desc": "ALLOW a Write to .claude/hooks/inject-mandates.sh when the override names it exactly", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".claude/hooks/inject-mandates.sh"}, "session_id": "tier1"}, "env": {"SACRED_OVERRIDE_FILES": ".claude/hooks/inject-mandates.sh"}, "expect_exit": 0, "expect_stderr_contains": "SACRED OVERRIDE"}
+{"desc": "an override of ONE bash hook does not authorise another", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".claude/hooks/commit-scope-audit.sh"}, "session_id": "tier1"}, "env": {"SACRED_OVERRIDE_FILES": ".claude/hooks/inject-mandates.sh"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "BOUNDARY: a retired hook under _archive_bash_2026-09/ stays Tier 3 (silent)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".claude/hooks/_archive_bash_2026-09/sacred-block.sh"}, "session_id": "tier1"}, "expect_exit": 0}
+{"desc": "BOUNDARY: scripts/post_commit_sync_notes.md is not the push script", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": "scripts/post_commit_sync_notes.md"}, "session_id": "tier1"}, "expect_exit": 0}

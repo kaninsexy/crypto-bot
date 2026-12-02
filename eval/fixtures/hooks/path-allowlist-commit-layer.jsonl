@@ -1,0 +1,32 @@
+# Tier-1 fixtures: the COMMIT layer is Tier 1 sacred (BK-0031, 2026-12-02).
+#
+# WHAT THIS PINS. .claude/hooks/file_tiers.py deliberately makes the guard
+# layer guard itself, but until today that stopped at .claude/hooks/*.py,
+# .claude/rules/*, .claude/settings.json and schemas/*.schema.json — layers
+# 1-3 of escalation.md 13.4. Layer 4, the git hooks, sat at Tier 3. So the
+# cheapest way for an agent to stop being gated was never to edit a guarded
+# hook at all: edit .githooks/pre-commit instead, or the scripts it delegates
+# to, and no guard objects. BK-0030's own fix reached the commit hook that
+# way, which is how the gap was noticed.
+#
+# Each ALLOW case below is paired with the BLOCK case of the same path and no
+# override, so neither direction can be the only one exercised (the
+# discriminating-check rule, .claude/rules/vertical_slice_loops.md). The last
+# two cases are glob boundaries: ^\.githooks/.* must not run past the
+# directory name, and the three exact-file patterns must not run past the
+# filename.
+{"desc": "BLOCK a Write to .githooks/pre-commit (the commit gate itself)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".githooks/pre-commit"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "BLOCK a Write to .githooks/commit-msg (the message gate)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".githooks/commit-msg"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "BLOCK a Write to .githooks/check-magic-numbers.py (the citation gate)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".githooks/check-magic-numbers.py"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "BLOCK a Write to .claude/hooks/pre-commit-queue-validate.sh (a .sh hook in the commit chain — the .py$ pattern never covered it)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".claude/hooks/pre-commit-queue-validate.sh"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "BLOCK a Write to scripts/sacred_scope.py (the shared sacred decision (BK-0030))", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": "scripts/sacred_scope.py"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "BLOCK a Write to scripts/pre_commit_backlog_check.sh (the Mandate L gate)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": "scripts/pre_commit_backlog_check.sh"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "BLOCK a Write to scripts/post_commit_verify.sh (the --no-verify bypass detector)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": "scripts/post_commit_verify.sh"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "BLOCK a Write to scripts/install_git_hooks.sh (the installer — editable, it can re-install a gate-less shim)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": "scripts/install_git_hooks.sh"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "ALLOW a Write to .githooks/pre-commit when the override names it exactly", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".githooks/pre-commit"}, "session_id": "tier1"}, "env": {"SACRED_OVERRIDE_FILES": ".githooks/pre-commit"}, "expect_exit": 0, "expect_stderr_contains": "SACRED OVERRIDE"}
+{"desc": "ALLOW a Write to scripts/post_commit_verify.sh when the override names it exactly", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": "scripts/post_commit_verify.sh"}, "session_id": "tier1"}, "env": {"SACRED_OVERRIDE_FILES": "scripts/post_commit_verify.sh"}, "expect_exit": 0, "expect_stderr_contains": "SACRED OVERRIDE"}
+{"desc": "ALLOW every .githooks file under a trailing-slash directory scope", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".githooks/commit-msg"}, "session_id": "tier1"}, "env": {"SACRED_OVERRIDE_FILES": ".githooks/"}, "expect_exit": 0, "expect_stderr_contains": "SACRED OVERRIDE"}
+{"desc": "an override of ONE githook does not authorise another", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".githooks/commit-msg"}, "session_id": "tier1"}, "env": {"SACRED_OVERRIDE_FILES": ".githooks/pre-commit"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
+{"desc": "GLOB BOUNDARY: .githooksomething/ is NOT .githooks/ (Tier 3, silent)", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": ".githooksomething/x.py"}, "session_id": "tier1"}, "expect_exit": 0}
+{"desc": "GLOB BOUNDARY: scripts/sacred_scope_notes.md is not sacred_scope.py", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Write", "tool_input": {"file_path": "scripts/sacred_scope_notes.md"}, "session_id": "tier1"}, "expect_exit": 0}
+{"desc": "a Bash redirect into the commit gate is caught too, not just Write", "hook": "path-allowlist.py", "eval_type": "checkpoint", "payload": {"tool_name": "Bash", "tool_input": {"command": "echo 'exit 0' > .githooks/pre-commit"}, "session_id": "tier1"}, "expect_exit": 2, "expect_stderr_contains": "BLOCKED"}
