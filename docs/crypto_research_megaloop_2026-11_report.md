@@ -8,6 +8,17 @@ four entries for these designs and all four are Stage 2 manifest-append
 provenance records (`caller: megaloop2026_11.manifest_add`,
 `regenerated: false`), not reads.
 
+**Design labels — as in `backtest/trials.log`** (added 2026-12-03; the
+numbered findings in Part 1 are NOT design numbers, and a handoff that read
+finding 3 as "D3" and finding 4 as "D4" swapped two designs):
+
+| label | strategy_id | variation_id | trial_id | trades |
+|---|---|---|---|---|
+| **D1** | TrendEnsembleDonchian | `megaloop-d1-trend-ensemble-donchian-v1` | `eb66b564…` | 949 |
+| **D2** | BTCETHDonchian20 | `megaloop-d2-btceth-donchian20-v1` | `17f23b0a…` | 58 |
+| **D3** | BTCETHDonchian20_NegFunding | `megaloop-d3-btceth-donchian20-negfunding-v1` | `959564db…` | 58 |
+| **D4** | NewListingShort | `megaloop-d4-new-listing-short-v1` | `bcab25a3…` | 203 |
+
 ---
 
 ## Part 1 — In plain English
@@ -47,7 +58,8 @@ the records looking directly comparable, and the system that averages them
 together to judge *new* strategies was quietly averaging apples and
 oranges. That is now logged as a known defect.
 
-**2. Two trend-following designs made good money and still failed.**
+**2. Two trend-following designs made good money and still failed** (D2
+BTCETHDonchian20 and D3 BTCETHDonchian20_NegFunding).
 
 A plain 20-day breakout rule on Bitcoin and Ethereum returned **+218%**
 over four years, with a Sharpe ratio of about 1.10 that survived doubling
@@ -68,7 +80,8 @@ document for these two designs names "fewer than 200 trades" as the most
 likely failure mode, in advance. That is the only reason we can report it
 as a fact about sample size rather than argue about it after the fact.
 
-**3. One design made money for a reason that wasn't the reason.**
+**3. One design made money for a reason that wasn't the reason** (D4
+NewListingShort — not D3).
 
 The "short new listings" idea: new coins get listed amid hype, then fade,
 so bet against them. It made a small profit — and when we broke the profit
@@ -85,7 +98,8 @@ the strategy's *total* trade profit was $62 — meaning everything else lost
 about $1,578. That edge rests on a handful of coins collapsing, which is
 not a strategy, it is a bet on rug-pulls.
 
-**4. One design was honest and just too small.**
+**4. One design was honest and just too small** (D1 TrendEnsembleDonchian —
+not D4).
 
 A broad ensemble — 20 coins, 9 different trend speeds, 949 trades across 64
 symbols and 36 months — produced a genuine, well-diversified, positive
@@ -108,7 +122,7 @@ strategy would have "worked", and it would have been measuring the expiry
 mechanics of futures contracts. We caught it only because 986 ≠ 923 and
 somebody checked instead of rounding off.
 
-**The filter that blinded itself.** One design requires a coin to have at
+**The filter that blinded itself.** One design (D1) requires a coin to have at
 least a year of history. Our validation method chops the four years into
 ten chunks of about five months each — inside which *no coin* can have a
 year of history. So the design selected nothing, traded nothing, and would
