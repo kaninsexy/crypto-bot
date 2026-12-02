@@ -1,0 +1,239 @@
+{
+  "batch": "megaloop-2026-11-29",
+  "stage": 3,
+  "run_on": "2026-12-02",
+  "dev_start": "2020-01-01 00:00:00+00:00",
+  "dev_end": "2024-01-01 00:00:00+00:00",
+  "n_symbols": 265,
+  "n_bars": 1461,
+  "leverage": 1.0,
+  "reality_check": {
+    "p_value": 0.728,
+    "v_observed": 0.000706230106079233,
+    "best_index": 0.0,
+    "n_candidates": 2.0,
+    "n_periods": 1161.0,
+    "n_bootstrap": 2000.0,
+    "block_mean": 30.0,
+    "v_null_quantiles": {
+      "p90": 0.011803179724914221,
+      "p95": 0.014787199744702583,
+      "p99": 0.020021936939819
+    },
+    "candidates": [
+      "TrendEnsembleDonchian",
+      "NewListingShort"
+    ]
+  },
+  "reality_check_params": {
+    "block_mean": 30.0,
+    "n_bootstrap": 2000,
+    "seed": 20261202
+  },
+  "results": [
+    {
+      "strategy_id": "TrendEnsembleDonchian",
+      "trial_id": "eb66b5648a854b8e85a997700d98f9d2",
+      "verdict": "retire",
+      "cpcv_error": null,
+      "sharpe_1x": 0.45628929215864694,
+      "sharpe_2x": 0.4297529020545502,
+      "metrics": {
+        "net_profit_usdt": 991.2056311781125,
+        "profit_factor": 1.3654068679581852,
+        "n_trades": 949,
+        "max_drawdown_pct": 13.193,
+        "win_rate_pct": 62.48,
+        "gross_profit": 3590.248712760934,
+        "gross_loss": 2629.435076835195,
+        "price_pnl": 1510.3706416062082,
+        "funding_pnl": -459.1069312009358,
+        "total_fees": 60.058079227121965,
+        "total_penalties": 0.0,
+        "total_turnover": 120116.15845424394,
+        "n_liquidations": 0,
+        "n_forced_closes": 2
+      },
+      "metrics_2x": {
+        "net_profit_usdt": 927.2635151934683,
+        "profit_factor": 1.3237900168114107,
+        "n_trades": 949,
+        "max_drawdown_pct": 13.568,
+        "win_rate_pct": 61.86,
+        "gross_profit": 3543.3718342295333,
+        "gross_loss": 2676.687230777272,
+        "price_pnl": 1505.5028172662658,
+        "funding_pnl": -458.470221827615,
+        "total_fees": 119.76908024521268,
+        "total_penalties": 0.0,
+        "total_turnover": 119769.08024521268,
+        "n_liquidations": 0,
+        "n_forced_closes": 2
+      },
+      "median_hold_bars": 15,
+      "diagnostics": {
+        "n_forced_closes": 2,
+        "n_liquidations": 0,
+        "top5_pnl": 199.49916210676778,
+        "total_trade_pnl": 960.8136359257385,
+        "top5_share_of_total": 0.20763564821241476,
+        "n_active_months": 36
+      },
+      "gate": {
+        "dsr": 0.21157387404765277,
+        "dsr_pass": false,
+        "economic_pass": false,
+        "all_pass_per_trial": false,
+        "n_family": 3,
+        "n_used": 11,
+        "lrv_ratio": 1.0,
+        "criteria": {
+          "net_profit_positive": true,
+          "profit_factor_ok": true,
+          "trade_count_ok": true,
+          "drawdown_ok": true,
+          "net_sharpe_1x_ok": false,
+          "net_sharpe_2x_ok": true,
+          "beats_benchmark": false
+        },
+        "values": {
+          "net_profit_usdt": 991.2056311781125,
+          "profit_factor": 1.3654068679581852,
+          "n_trades": 949,
+          "max_drawdown_pct": 13.193,
+          "sharpe_1x": 0.45628929215864694,
+          "sharpe_2x": 0.4297529020545502,
+          "gate_version": "v2-economic-2026-11-29",
+          "thresholds": {
+            "min_trades": 200,
+            "min_profit_factor": 1.2,
+            "max_drawdown_pct": 50.0,
+            "min_net_sharpe_1x": 0.5,
+            "min_net_sharpe_2x": 0.0
+          },
+          "benchmark": {
+            "bm_sharpe": 1.0016638833543916,
+            "bm_cagr_pct": 55.71288315476852,
+            "bm_max_dd_pct": 76.66956183209538,
+            "bm_calmar": 0.7266623393098096,
+            "strategy_sharpe": 0.45628929215864694,
+            "strategy_calmar": 0.18123058573050846,
+            "beats_on_sharpe": false,
+            "beats_on_calmar": false
+          }
+        },
+        "reasons": [
+          "DSR 0.2116 < 0.95 (N used 11, lrv 1.000)",
+          "economic gate failed: net_sharpe_1x_ok, beats_benchmark"
+        ]
+      },
+      "series": "C:\\crypto-bot\\research\\megaloop_2026_11\\TrendEnsembleDonchian_blocks.npy"
+    },
+    {
+      "strategy_id": "BTCETHDonchian20",
+      "error": "TrialSchemaError: missing required field 'cpcv.sharpe_distribution.quantiles.p05'"
+    },
+    {
+      "strategy_id": "BTCETHDonchian20_NegFunding",
+      "error": "TrialSchemaError: missing required field 'cpcv.sharpe_distribution.quantiles.p05'"
+    },
+    {
+      "strategy_id": "NewListingShort",
+      "trial_id": "bcab25a349c045e0af8e24b215f2f233",
+      "verdict": "retire",
+      "cpcv_error": null,
+      "sharpe_1x": 0.11884877873809772,
+      "sharpe_2x": 0.09957750656425508,
+      "metrics": {
+        "net_profit_usdt": 144.82977330479844,
+        "profit_factor": 1.0037489045159955,
+        "n_trades": 203,
+        "max_drawdown_pct": 27.58,
+        "win_rate_pct": 56.33,
+        "gross_profit": 16608.31196559004,
+        "gross_loss": 16546.281536016733,
+        "price_pnl": -498.48701820982023,
+        "funding_pnl": 817.0062578220869,
+        "total_fees": 173.68946630746328,
+        "total_penalties": 8.422406577579398,
+        "total_turnover": 330534.1194597677,
+        "n_liquidations": 2,
+        "n_forced_closes": 2
+      },
+      "metrics_2x": {
+        "net_profit_usdt": -11.91692531539411,
+        "profit_factor": 0.9893295066615055,
+        "n_trades": 203,
+        "max_drawdown_pct": 27.74,
+        "win_rate_pct": 55.93,
+        "gross_profit": 16344.974460261963,
+        "gross_loss": 16521.264503085644,
+        "price_pnl": -487.1630854777691,
+        "funding_pnl": 811.576825910019,
+        "total_fees": 336.3306657476037,
+        "total_penalties": 8.398551117676558,
+        "total_turnover": 327932.11462992715,
+        "n_liquidations": 2,
+        "n_forced_closes": 2
+      },
+      "median_hold_bars": 9,
+      "diagnostics": {
+        "n_forced_closes": 2,
+        "n_liquidations": 2,
+        "top5_pnl": 1639.6867099684996,
+        "total_trade_pnl": 62.030429573309824,
+        "top5_share_of_total": 26.433586245451647,
+        "n_active_months": 43
+      },
+      "gate": {
+        "dsr": 0.3886197277860978,
+        "dsr_pass": false,
+        "economic_pass": false,
+        "all_pass_per_trial": false,
+        "n_family": 1,
+        "n_used": 2,
+        "lrv_ratio": 1.0,
+        "criteria": {
+          "net_profit_positive": true,
+          "profit_factor_ok": false,
+          "trade_count_ok": true,
+          "drawdown_ok": true,
+          "net_sharpe_1x_ok": false,
+          "net_sharpe_2x_ok": true,
+          "beats_benchmark": false
+        },
+        "values": {
+          "net_profit_usdt": 144.82977330479844,
+          "profit_factor": 1.0037489045159955,
+          "n_trades": 203,
+          "max_drawdown_pct": 27.58,
+          "sharpe_1x": 0.11884877873809772,
+          "sharpe_2x": 0.09957750656425508,
+          "gate_version": "v2-economic-2026-11-29",
+          "thresholds": {
+            "min_trades": 200,
+            "min_profit_factor": 1.2,
+            "max_drawdown_pct": 50.0,
+            "min_net_sharpe_1x": 0.5,
+            "min_net_sharpe_2x": 0.0
+          },
+          "benchmark": {
+            "bm_sharpe": 1.0016638833543916,
+            "bm_cagr_pct": 55.71288315476852,
+            "bm_max_dd_pct": 76.66956183209538,
+            "bm_calmar": 0.7266623393098096,
+            "strategy_sharpe": 0.11884877873809772,
+            "strategy_calmar": 0.013057566691057754,
+            "beats_on_sharpe": false,
+            "beats_on_calmar": false
+          }
+        },
+        "reasons": [
+          "DSR 0.3886 < 0.95 (N used 2, lrv 1.000)",
+          "economic gate failed: profit_factor_ok, net_sharpe_1x_ok, beats_benchmark"
+        ]
+      },
+      "series": "C:\\crypto-bot\\research\\megaloop_2026_11\\NewListingShort_blocks.npy"
+    }
+  ]
+}

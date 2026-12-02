@@ -1,0 +1,54 @@
+{
+  "stage": 3,
+  "basis": "full_window_1x_per_bar_returns",
+  "run_on": "2026-12-02",
+  "candidates": [
+    "TrendEnsembleDonchian",
+    "BTCETHDonchian20",
+    "BTCETHDonchian20_NegFunding",
+    "NewListingShort"
+  ],
+  "best": "BTCETHDonchian20_NegFunding",
+  "params": {
+    "block_mean": 30.0,
+    "n_bootstrap": 2000,
+    "seed": 20261202
+  },
+  "reality_check": {
+    "p_value": 0.0245,
+    "v_observed": 0.03621627175378283,
+    "best_index": 2.0,
+    "n_candidates": 4.0,
+    "n_periods": 1460.0,
+    "n_bootstrap": 2000.0,
+    "block_mean": 30.0,
+    "v_null_quantiles": {
+      "p90": 0.023111528414012858,
+      "p95": 0.030315737835192397,
+      "p99": 0.0426647575278486
+    }
+  },
+  "per_design": {
+    "TrendEnsembleDonchian": {
+      "n_periods": 1460,
+      "mean_per_bar": 6.890818069894608e-05,
+      "n_trades": 949
+    },
+    "BTCETHDonchian20": {
+      "n_periods": 1460,
+      "mean_per_bar": 0.0009197047737841561,
+      "n_trades": 58
+    },
+    "BTCETHDonchian20_NegFunding": {
+      "n_periods": 1460,
+      "mean_per_bar": 0.0009478231511479083,
+      "n_trades": 58
+    },
+    "NewListingShort": {
+      "n_periods": 1460,
+      "mean_per_bar": 6.569450166093038e-05,
+      "n_trades": 203
+    }
+  },
+  "note": "Full-window basis so all four designs are comparable: D2 and D3 raised CPCVError and so have no purged block series. The batch runner's CPCV-basis Reality Check, over D1 and D4 only, is in stage3_summary_all.json and is the stricter of the two. No trials.log row is written by this script; the four rows were written by the batch runner and are unchanged."
+}

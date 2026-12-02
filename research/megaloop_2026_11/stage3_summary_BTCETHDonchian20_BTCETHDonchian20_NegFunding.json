@@ -1,0 +1,118 @@
+{
+  "batch": "megaloop-2026-11-29",
+  "stage": 3,
+  "run_on": "2026-12-02",
+  "dev_start": "2020-01-01 00:00:00+00:00",
+  "dev_end": "2024-01-01 00:00:00+00:00",
+  "n_symbols": 265,
+  "n_bars": 1461,
+  "leverage": 1.0,
+  "reality_check": null,
+  "reality_check_params": {
+    "block_mean": 30.0,
+    "n_bootstrap": 2000,
+    "seed": 20261202
+  },
+  "results": [
+    {
+      "strategy_id": "BTCETHDonchian20",
+      "trial_id": "17f23b0a903d465585cc757fd756e2f2",
+      "verdict": "retire",
+      "cpcv_error": "more than 50% of blocks have fewer than 5 trades; CPCV unreliable (valid 1/10 blocks)",
+      "sharpe_1x": 1.1038662974622404,
+      "sharpe_2x": 1.0812992044218954,
+      "metrics": {
+        "net_profit_usdt": 21843.561190535638,
+        "profit_factor": 1.945466448070801,
+        "n_trades": 58,
+        "max_drawdown_pct": 30.916,
+        "win_rate_pct": 82.66,
+        "gross_profit": 44313.005701520364,
+        "gross_loss": 22777.57385405584,
+        "price_pnl": 28680.590161138247,
+        "funding_pnl": -6234.823813672412,
+        "total_fees": 602.2051569302068,
+        "total_penalties": 0.0,
+        "total_turnover": 1204410.3138604136,
+        "n_liquidations": 0,
+        "n_forced_closes": 0
+      },
+      "metrics_2x": {
+        "net_profit_usdt": 20999.709719080878,
+        "profit_factor": 1.889139376086891,
+        "n_trades": 58,
+        "max_drawdown_pct": 31.347,
+        "win_rate_pct": 82.05,
+        "gross_profit": 43327.91763228225,
+        "gross_loss": 22935.26786892265,
+        "price_pnl": 28357.29743356657,
+        "funding_pnl": -6170.694893893606,
+        "total_fees": 1186.8928205921086,
+        "total_penalties": 0.0,
+        "total_turnover": 1186892.8205921086,
+        "n_liquidations": 0,
+        "n_forced_closes": 0
+      },
+      "diagnostics": {
+        "n_forced_closes": 0,
+        "n_liquidations": 0,
+        "top5_pnl": 12284.897767027624,
+        "total_trade_pnl": 21535.431847464515,
+        "top5_share_of_total": 0.5704504954459035,
+        "n_active_months": 42
+      },
+      "gate": null,
+      "series": null
+    },
+    {
+      "strategy_id": "BTCETHDonchian20_NegFunding",
+      "trial_id": "959564db1bc4440987ba88b6f8eba60d",
+      "verdict": "retire",
+      "cpcv_error": "more than 50% of blocks have fewer than 5 trades; CPCV unreliable (valid 1/10 blocks)",
+      "sharpe_1x": 1.1188379748379715,
+      "sharpe_2x": 1.0958549483719322,
+      "metrics": {
+        "net_profit_usdt": 22974.972351300814,
+        "profit_factor": 1.9350492345570596,
+        "n_trades": 58,
+        "max_drawdown_pct": 31.478,
+        "win_rate_pct": 82.43,
+        "gross_profit": 46865.25380915242,
+        "gross_loss": 24219.153173061284,
+        "price_pnl": 29989.300198891233,
+        "funding_pnl": -6371.272530513325,
+        "total_fees": 643.0553170771207,
+        "total_penalties": 0.0,
+        "total_turnover": 1286110.6341542415,
+        "n_liquidations": 0,
+        "n_forced_closes": 0
+      },
+      "metrics_2x": {
+        "net_profit_usdt": 22069.97825143332,
+        "profit_factor": 1.8787490143314156,
+        "n_trades": 58,
+        "max_drawdown_pct": 31.947,
+        "win_rate_pct": 81.85,
+        "gross_profit": 45800.74630351001,
+        "gross_loss": 24378.320868904873,
+        "price_pnl": 29639.437136211985,
+        "funding_pnl": -6302.785263872318,
+        "total_fees": 1266.6736209063854,
+        "total_penalties": 0.0,
+        "total_turnover": 1266673.6209063851,
+        "n_liquidations": 0,
+        "n_forced_closes": 0
+      },
+      "diagnostics": {
+        "n_forced_closes": 0,
+        "n_liquidations": 0,
+        "top5_pnl": 12647.790836057859,
+        "total_trade_pnl": 22646.100636091127,
+        "top5_share_of_total": 0.5584975108651179,
+        "n_active_months": 42
+      },
+      "gate": null,
+      "series": null
+    }
+  ]
+}
