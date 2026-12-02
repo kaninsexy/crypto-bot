@@ -10,7 +10,8 @@
   "microstructure-flow",
   "microstructure-orderflow",
   "perp-structural",
-  "other"
+  "other",
+  "listing-short"
  ],
  "CrossSectionalMomentum": {
   "family": "cs-momentum-rotation"
@@ -270,6 +271,19 @@
  },
  "OFVwapReversionF_ETH": {
   "family": "microstructure-orderflow",
+  "neutral": true
+ },
+ "TrendEnsembleDonchian": {
+  "family": "trend-tsmom"
+ },
+ "BTCETHDonchian20": {
+  "family": "trend-tsmom"
+ },
+ "BTCETHDonchian20_NegFunding": {
+  "family": "trend-tsmom"
+ },
+ "NewListingShort": {
+  "family": "listing-short",
   "neutral": true
  }
 }

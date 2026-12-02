@@ -104,6 +104,14 @@ _VALID_FAMILIES: frozenset[str] = frozenset({
     "microstructure-flow",
     "microstructure-orderflow",
     "perp-structural",
+    # New strategy CATEGORY, owner pre-authorized 2026-11-29 for the
+    # megaloop's D4 NewListingShort. The category is authorized in the
+    # prompt as a MASTER_PLAN addition; this constant is the mechanical
+    # half of it, because load_families() validates every entry's family
+    # against this set and a category the taxonomy does not know cannot
+    # be assigned. Additive only: no existing family is touched, so every
+    # existing strategy's N and V[SR] are unchanged.
+    "listing-short",
     "other",
 })
 

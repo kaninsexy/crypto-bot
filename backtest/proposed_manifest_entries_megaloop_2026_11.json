@@ -1,0 +1,52 @@
+{
+  "_comment": "Staged, UNAPPLIED manifest entries for the 2026-11-29 megaloop STAGE 2 designs D1-D4. Applied additively by scripts/add_megaloop_manifest_entries.py, which refuses on any pre-existing key and proves every existing entry byte-identical afterwards. Owner pre-authorization: APPEND new entries only; never edit or delete an existing one.",
+  "_windows": {
+    "dev": "2020-01-01T00:00:00+00:00 .. 2024-01-01T00:00:00+00:00 (exclusive)",
+    "holdout": "2024-01-01T00:00:00+00:00 .. 2026-12-01T00:00:00+00:00 (exclusive)",
+    "owner_decision": "Kanin 2026-11-29 megaloop"
+  },
+  "entries": {
+    "TrendEnsembleDonchian": {
+      "timeframe": "1d",
+      "symbol": "BTCUSDT",
+      "notes": "Megaloop 2026-11-29. Substrate: Binance USDT-M perpetuals, DAILY bars, substrate=binance_um (routes load_dev/load_holdout to the perp archive via holdout._entry_substrate; without the tag the concatenated-ticker shape would send it to the Phase 4.E spot cache). Universe enumerated from the archive's own S3 listing so DELISTED symbols are included - survivorship coverage measured in backtest/cache/binance_um/_daily_universe_coverage.json. Costs at 1x and 2x plus funding per settlement crossed. Gated by backtest.trial_gates.apply_trial_gates (DSR v3 + economic gate v2 including the BTC buy-and-hold benchmark). Execution venue remains OKX; cross-venue provenance disclosure per the 2026-06-11 BNB precedent. D1 TrendEnsembleDonchian (family trend-tsmom). Hypothesis of record: research/trend-ensemble-donchian-literature.md. The `symbol` field is a dev/holdout BOUNDARY ANCHOR only, NOT the traded instrument: the manifest schema cannot express a DYNAMIC universe and this design re-selects the top 20 USDT perps by 90-day median volume every month. universe_ref=archive USDT-perp universe, monthly top-20 by median daily quote volume, >=1y listed, >=$2M median volume. Source: Zarattini/Pagani/Barbon (2025) Catching Crypto Trends.",
+      "data_start": "2020-01-01T00:00:00+00:00",
+      "data_end": "2026-12-01T00:00:00+00:00",
+      "dev_end": "2024-01-01T00:00:00+00:00",
+      "holdout_start": "2024-01-01T00:00:00+00:00"
+    },
+    "BTCETHDonchian20": {
+      "timeframe": "1d",
+      "symbols": [
+        "BTCUSDT",
+        "ETHUSDT"
+      ],
+      "notes": "Megaloop 2026-11-29. Substrate: Binance USDT-M perpetuals, DAILY bars, substrate=binance_um (routes load_dev/load_holdout to the perp archive via holdout._entry_substrate; without the tag the concatenated-ticker shape would send it to the Phase 4.E spot cache). Universe enumerated from the archive's own S3 listing so DELISTED symbols are included - survivorship coverage measured in backtest/cache/binance_um/_daily_universe_coverage.json. Costs at 1x and 2x plus funding per settlement crossed. Gated by backtest.trial_gates.apply_trial_gates (DSR v3 + economic gate v2 including the BTC buy-and-hold benchmark). Execution venue remains OKX; cross-venue provenance disclosure per the 2026-06-11 BNB precedent. D2 BTCETHDonchian20 (family trend-tsmom). Hypothesis of record: research/btceth-donchian20-literature.md. Genuinely two-symbol, so `symbols` is the real traded set rather than an anchor. 20-day Donchian entry / 10-day exit, long-flat, 25% vol target, 50/50. Sources: Quantpedia 20-day-high study; AUT ACFR TSMOM.",
+      "data_start": "2020-01-01T00:00:00+00:00",
+      "data_end": "2026-12-01T00:00:00+00:00",
+      "dev_end": "2024-01-01T00:00:00+00:00",
+      "holdout_start": "2024-01-01T00:00:00+00:00"
+    },
+    "BTCETHDonchian20_NegFunding": {
+      "timeframe": "1d",
+      "symbols": [
+        "BTCUSDT",
+        "ETHUSDT"
+      ],
+      "notes": "Megaloop 2026-11-29. Substrate: Binance USDT-M perpetuals, DAILY bars, substrate=binance_um (routes load_dev/load_holdout to the perp archive via holdout._entry_substrate; without the tag the concatenated-ticker shape would send it to the Phase 4.E spot cache). Universe enumerated from the archive's own S3 listing so DELISTED symbols are included - survivorship coverage measured in backtest/cache/binance_um/_daily_universe_coverage.json. Costs at 1x and 2x plus funding per settlement crossed. Gated by backtest.trial_gates.apply_trial_gates (DSR v3 + economic gate v2 including the BTC buy-and-hold benchmark). Execution venue remains OKX; cross-venue provenance disclosure per the 2026-06-11 BNB precedent. D3 BTCETHDonchian20_NegFunding (family trend-tsmom). Hypothesis of record: research/btceth-donchian20-literature.md (shared with D2 deliberately, so the D3-vs-D2 difference is attributable to the overlay and nothing else). D2 plus ONE overlay: when a coin's 30-day average funding (window ending the PRIOR day) is < 0, its target vol becomes 37.5% instead of 25%, leverage cap 2.0. funding_interval_hours honoured as published, never assumed 8h (BK-0004). Source: K33 negative-funding regimes - pre-registered as WEAKLY evidenced (six clustered episodes since 2018).",
+      "data_start": "2020-01-01T00:00:00+00:00",
+      "data_end": "2026-12-01T00:00:00+00:00",
+      "dev_end": "2024-01-01T00:00:00+00:00",
+      "holdout_start": "2024-01-01T00:00:00+00:00"
+    },
+    "NewListingShort": {
+      "timeframe": "1d",
+      "symbol": "BTCUSDT",
+      "notes": "Megaloop 2026-11-29. Substrate: Binance USDT-M perpetuals, DAILY bars, substrate=binance_um (routes load_dev/load_holdout to the perp archive via holdout._entry_substrate; without the tag the concatenated-ticker shape would send it to the Phase 4.E spot cache). Universe enumerated from the archive's own S3 listing so DELISTED symbols are included - survivorship coverage measured in backtest/cache/binance_um/_daily_universe_coverage.json. Costs at 1x and 2x plus funding per settlement crossed. Gated by backtest.trial_gates.apply_trial_gates (DSR v3 + economic gate v2 including the BTC buy-and-hold benchmark). Execution venue remains OKX; cross-venue provenance disclosure per the 2026-06-11 BNB precedent. D4 NewListingShort (NEW family listing-short, owner pre-authorized 2026-11-29). Hypothesis of record: research/new-listing-short-literature.md. The `symbol` field is a dev/holdout BOUNDARY ANCHOR only, NOT the traded instrument: the traded set is every newly listed USDT-M perp, listing date = its first kline. universe_ref=archive USDT-perp universe, all new listings. Short at the day-2 close, exit day-20 close or +50% stop on the HIGH, 5% equity notional, max 10 open, skip if entry funding < -0.10%/8h or annualises above 300%. Survivorship runs the OTHER way for a short-only listing design - coins that went to zero are the most profitable shorts, so including delisted symbols is the conservative choice here. Sources: Keyrock airdrop study; CryptoRank/Memento/Delphi TGE data; BitMEX 2025Q1 derivatives report; HackerNoon squeeze screen.",
+      "data_start": "2020-01-01T00:00:00+00:00",
+      "data_end": "2026-12-01T00:00:00+00:00",
+      "dev_end": "2024-01-01T00:00:00+00:00",
+      "holdout_start": "2024-01-01T00:00:00+00:00"
+    }
+  }
+}
