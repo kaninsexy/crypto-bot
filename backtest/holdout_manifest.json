@@ -1018,5 +1018,14 @@
     "data_end": "2026-12-01T00:00:00+00:00",
     "dev_end": "2024-01-01T00:00:00+00:00",
     "holdout_start": "2024-01-01T00:00:00+00:00"
+  },
+  "BreadthDonchian20": {
+    "timeframe": "1d",
+    "symbol": "BTCUSDT",
+    "notes": "Crypto follow-up loop 2026-12-02 STAGE 3, appended 2026-12-03 under owner pre-authorization (APPEND one new entry for D5; never edit existing entries). Substrate: Binance USDT-M perpetuals, DAILY bars, substrate=binance_um (routes load_dev/load_holdout to the perp archive via holdout._entry_substrate). Same windows as D1-D4 of the 2026-11 megaloop; declared holdout end 2026-12-01, realised 2026-10-31 (BK-0026). Universe from backtest/cache/binance_um/_daily_universe_coverage.json, never a directory glob, so delisted symbols are included and delivery futures / BUSD perps are excluded (BK-0027). Costs at 1x and 2x plus funding per settlement crossed. Gated by backtest.trial_gates.apply_trial_gates (DSR v3 + economic gate v2 including the BTC buy-and-hold benchmark) plus a single-candidate White Reality Check. Execution venue remains OKX; cross-venue provenance disclosure per the 2026-06-11 BNB precedent. D5 BreadthDonchian20 (family trend-tsmom). Hypothesis of record: research/breadth-donchian20-literature.md. The `symbol` field is a dev/holdout BOUNDARY ANCHOR only, NOT the traded instrument: the traded set is the monthly top 10 USDT perps by 90-day median daily quote volume with listing age >= 90 days. D2's rule verbatim per coin: enter long when close >= highest close of the prior 20 days, exit when close <= lowest close of the prior 10 days, long/flat, each position sized to 25% annualised vol from sigma_90, gross cap 2.0. Only change from D2: universe breadth. Sources: as D2 (Quantpedia 20-day-high study; AUT ACFR TSMOM) plus docs/crypto_research_megaloop_2026-11_report.md.",
+    "data_start": "2020-01-01T00:00:00+00:00",
+    "data_end": "2026-12-01T00:00:00+00:00",
+    "dev_end": "2024-01-01T00:00:00+00:00",
+    "holdout_start": "2024-01-01T00:00:00+00:00"
   }
 }

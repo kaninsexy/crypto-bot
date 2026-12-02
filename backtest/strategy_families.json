@@ -285,5 +285,8 @@
  "NewListingShort": {
   "family": "listing-short",
   "neutral": true
+ },
+ "BreadthDonchian20": {
+  "family": "trend-tsmom"
  }
 }
