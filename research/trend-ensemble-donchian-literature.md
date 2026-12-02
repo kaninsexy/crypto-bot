@@ -153,3 +153,31 @@ direction and neither is removable from this data source.
 - **The ensemble masking a single dominant lookback.** If the result is
   driven by one `L`, the "ensemble" claim is unsupported even if the
   portfolio is profitable. The per-lookback contribution is reported.
+
+---
+
+## Amendment 2026-12-02 — measured substrate facts (before any run)
+
+Recorded from `docs/stage3_data_verification_2026-12-02.md`, built from
+`backtest/cache/binance_um/_daily_universe_coverage.json` **before any
+return in this batch was computed.** No rule in this file changes; these
+are measurements and a data-availability fact.
+
+1. **Universe is 923 USDT perps, not the 832 measured 2026-11-29.** The
+   earlier figure came from the cached universe table; the 2026-12-02
+   `--refresh-universe` re-listing returned 923, all 923 with data and 0
+   errors. The original number is left where it was written and this is
+   the second, dated measurement.
+2. **Dev is fully covered.** 265 symbols have a bar before 2024-01-01;
+   256 of those carry >= 365 bars.
+3. **Survivorship is confirmed by count, not asserted.** 31 symbols'
+   data stops before 2026-10, including LUNAUSDT and ANCUSDT, both ending
+   2022-05-13 (the Terra collapse). A live-symbols endpoint returns
+   neither.
+4. **The holdout window declares more data than exists.** The archive's
+   last daily bar is **2026-10-31**; the 2026-11 monthly file is not yet
+   published (verified: HTTP 404 for 2026-11, 200 for 2026-10). The
+   manifest's declared holdout end of 2026-12-01 is **not** edited — that
+   would be a tripwire, and nothing has been run — so the realised holdout
+   is `2024-01-01 -> 2026-10-31` and must be reported as such next to any
+   holdout number. Dev is unaffected.

@@ -172,3 +172,48 @@ treatment (it forgoes the remaining decay rather than assuming it).
   listing *months* contributing to the result is reported, because 200
   trades spread over 5 months is not 200 independent observations — the
   Phase 4.F clustering lesson.
+
+---
+
+## Amendment 2026-12-02 — measured substrate facts (before any run)
+
+Recorded from `docs/stage3_data_verification_2026-12-02.md`, built from
+`backtest/cache/binance_um/_daily_universe_coverage.json` **before any
+return in this batch was computed.** No rule in this file changes; these
+are measurements and a data-availability fact.
+
+1. **Universe is 923 USDT perps, not the 832 measured 2026-11-29.** The
+   earlier figure came from the cached universe table; the 2026-12-02
+   `--refresh-universe` re-listing returned 923, all 923 with data and 0
+   errors. The original number is left where it was written and this is
+   the second, dated measurement.
+2. **Dev is fully covered.** 265 symbols have a bar before 2024-01-01;
+   256 of those carry >= 365 bars.
+3. **Survivorship is confirmed by count, not asserted.** 31 symbols'
+   data stops before 2026-10, including LUNAUSDT and ANCUSDT, both ending
+   2022-05-13 (the Terra collapse). A live-symbols endpoint returns
+   neither.
+4. **The holdout window declares more data than exists.** The archive's
+   last daily bar is **2026-10-31**; the 2026-11 monthly file is not yet
+   published (verified: HTTP 404 for 2026-11, 200 for 2026-10). The
+   manifest's declared holdout end of 2026-12-01 is **not** edited — that
+   would be a tripwire, and nothing has been run — so the realised holdout
+   is `2024-01-01 -> 2026-10-31` and must be reported as such next to any
+   holdout number. Dev is unaffected.
+
+5. **Left-censoring guard on the listing date (D4 only).** The §3 rule
+   "listing date = the date of its first kline" is only valid where the
+   first kline is a listing. The archive begins 2020-01 and Binance UM
+   launched in September 2019, so a symbol already trading on 2020-01-01
+   shows the archive's boundary as its first bar. **D4 therefore requires
+   a symbol's first archived bar to be >= 2020-02-01**; 11 symbols
+   (BCHUSDT, BTCUSDT, ETHUSDT and 8 others listed before 2020-02) are
+   excluded from the event set. This enforces §7's first bullet rather
+   than relaxing §3: taking the archive boundary as a listing date is
+   exactly the error that bullet names.
+6. **Event supply, measured.** 265 dev-window first-bars, **254 after the
+   guard**, across **44 distinct listing months** (2020: 81, 2021: 59,
+   2022: 26, 2023: 99). Holdout has 658 — ~2.6x dev, confirming the
+   asymmetry §4 predicted. 254 is above the 200-trade floor *before* the
+   funding screen and the 10-position cap, so the floor is now a live
+   question rather than a near-certain failure.
