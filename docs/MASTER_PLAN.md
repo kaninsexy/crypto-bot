@@ -1,6 +1,12 @@
 # MASTER PLAN — Crypto Trading Bot
 
-Last updated: 2026-09-02 (Phase 4.F Perp-structural batch added as a new
+Last updated: 2026-12-02 (Phase 4.G Trend-ensemble + listing-short batch
+added and CLOSED, with the ONE new strategy category `listing-short`,
+human pre-authorized in the 2026-11-29 megaloop prompt AUTONOMY block.
+0 of 4 passed dev; no holdout read. D2/D3 are untestable at this universe
+size rather than killed — see Phase 4.G, point 1, which must not later be
+cited as a verdict on trend-following.)
+Previously 2026-09-02 (Phase 4.F Perp-structural batch added as a new
 strategy category, human pre-authorized in the 2026-09-02 megaloop prompt
 AUTONOMY block. Phase 4.E closed with 0 of 4 passers.)
 Previously 2026-07-03 (Phase 4.E Microstructure/Order-Flow batch
@@ -55,6 +61,10 @@ on residuals, etc.). Anywhere this document or downstream docs name a
 timeframe, that name is per-strategy and per-experiment, never global.
 
 ## Phase status
+
+> **Current: Phase 4.G CLOSED 2026-12-02, 0 of 4 passers.** No batch is
+> open. The standing open question is narrow and named in Phase 4.G's exit
+> ramp; acting on it needs fresh per-variation justification, not a re-run.
 
 ### Phase 2c — Regime-Aware Kelly Wiring — COMPLETE (commit `4a51f0b`)
 
@@ -580,6 +590,89 @@ trials, for surviving families only, through the unchanged harness.
 imply SR ≥ 2 net, that is a clean negative result for retail structural
 edge on perps and §A.6 becomes the plan. That outcome is a success
 condition of this batch, not a failure of it.
+
+#### Phase 4.G — Trend-ensemble + listing-short batch (added 2026-11-29, human pre-authorized)
+
+> ## CLOSED 2026-12-02 — 0 passers, but ONE untestable rather than killed
+>
+> **Final status: 0 of 4 passed dev; NO holdout read; the open question is
+> a sample-size one, not a mechanism one.** Full report:
+> `docs/crypto_research_megaloop_2026-11_report.md`.
+
+**Scope.** One NEW strategy category — `listing-short` — plus three
+designs in the existing `trend-tsmom` family, all on the Binance USDT-M
+perpetual daily substrate. Pre-registered 2026-11-29, before any data ran:
+
+| id | design | family | pre-registration |
+|---|---|---|---|
+| D1 | TrendEnsembleDonchian | `trend-tsmom` | `research/trend-ensemble-donchian-literature.md` |
+| D2 | BTCETHDonchian20 | `trend-tsmom` | `research/btceth-donchian20-literature.md` |
+| D3 | BTCETHDonchian20_NegFunding | `trend-tsmom` | same file (D3 = D2 + one overlay) |
+| D4 | NewListingShort | **`listing-short` (new)** | `research/new-listing-short-literature.md` |
+
+**New category justification.** `listing-short` is added because nothing
+in the existing taxonomy is a listing-event short: it is neither a trend
+nor a cross-sectional rank nor a carry. The consequence is recorded
+alongside the entitlement — a new family carries no multiple-testing
+history, so D4 faced the LOWEST DSR bar in the batch (1.08 against
+1.64-1.87 for D1-D3), and that was stated in its literature file §5.1
+before the run rather than discovered afterwards.
+
+**Outcome rows.**
+
+| design | n | SR 1x | SR 2x | DSR | economic | verdict |
+|---|---|---|---|---|---|---|
+| D1 TrendEnsembleDonchian | 949 | +0.4563 | +0.4298 | 0.2116 | fail | **retire** |
+| D2 BTCETHDonchian20 | 58 | +1.1039 | +1.0813 | CPCVError | n/a | **retire** |
+| D3 BTCETHDonchian20_NegFunding | 58 | +1.1188 | +1.0959 | CPCVError | n/a | **retire** |
+| D4 NewListingShort | 203 | +0.1188 | +0.0996 | 0.3886 | fail | **retire** |
+
+Reality Check: p = 0.7280 on the CPCV-block basis (D1 and D4, the only
+two with purged block series); p = 0.0245 on a full-window basis across
+all four, best candidate D3. Neither is a pass on its own — the gate is
+DSR **and** economic **and** Reality Check.
+
+**What this batch actually established.**
+
+1. **D2/D3 are untestable at this universe size, not killed.** They are
+   the only profitable designs here (+218% and +230% over four years,
+   profit factor ~1.95, Sharpe ~1.10 surviving 2x costs) and they retire
+   on 58 trades against a 200-trade floor. Their own §5.2 named this as
+   the most likely failure mode before any data ran, which is why it is
+   reportable as a sample-size fact. **This is NOT a verdict on
+   trend-following**, and the plan must not later cite it as one.
+2. **D4's claimed mechanism is refuted; its profit was funding.** Price
+   PnL -498, funding +817, fees -174, and net goes NEGATIVE at 2x costs.
+   New listings did not decay. The top 5 trades contributed 1,640 against
+   a total trade PnL of 62, so what edge there is, is a lottery on a
+   handful of collapses — the concentration its §7 said would disqualify
+   it. The `listing-short` category is therefore opened and immediately
+   has one retired design in it.
+3. **D1's edge is real, diversified and too small.** 949 trades, 64
+   symbols, 36 active months, top-5 share 21% — the opposite of
+   concentrated — at SR +0.46 against a 1.64 bar.
+
+**Infrastructure this batch left behind.** `backtest/cpcv_cs.py`, the
+CPCV runner `backtest/engine_cs.py` asked for in Phase 4.F and never got;
+until 2026-12-02 **no trial had ever run through `engine_cs`**. Plus
+`strategies/megaloop_2026_12.py` and a 31-test look-ahead suite whose
+proof (prefix invariance, with out-of-band panels truncated too) is
+reusable by any future weight-based design.
+
+**Defects surfaced, all in the backlog:** BK-0026 (a manifest can declare
+a holdout end later than the substrate's last published bar), BK-0027
+(the kline cache holds quarterly DELIVERY futures that a directory glob
+turns into fake new listings — this one would have manufactured a D4
+edge), BK-0028 (a strategy filter longer than a CPCV block silently
+empties its universe and the result reads as "untestable"), BK-0029 (no
+weight-based strategy can reach paper mode at all, so the research
+vertical is broken at its last stage for this whole substrate).
+
+**Exit ramp, as it actually resolved.** The batch's honest open question
+is narrow and specific: *does the 20-day Donchian breakout survive when
+run on enough symbols to clear the trade floor?* That is a new variation
+requiring fresh per-variation justification under the no-p-hacking rule,
+not a re-run, and it is NOT authorized by this batch's scope.
 
 #### Phase 4 (paper deploy) — applies only if Phase 4.C produces ≥1 deployable strategy
 

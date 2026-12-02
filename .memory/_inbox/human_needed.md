@@ -93,7 +93,7 @@ will recur in any session not started from that launch line.
 
 
 === HUMAN NEEDED ===
-id:        masterplan-commit-needs-human-flag
+id:        masterplan-commit-needs-human-flag  [RESOLVED 2026-12-02]
 raised:    2026-12-02 1130 ICT
 stage:     megaloop STAGE 6 (Phase 4.G close)
 tripwire:  judgement (adjacent to escalation.md section 5 item 6)
@@ -138,3 +138,37 @@ Stages completed: 0, 1, 2, 3, 4, 5, 6 (6 complete bar this one commit)
 Last commit:      008e3d0 (STAGE 3), plus the STAGE 6 docs commit
 Harness:          pytest 664 passed / 6 skipped, eval/run_tier1.py 133/133
 === END ===
+
+--- RESOLUTION 2026-12-02 ---
+Resolved by fixing the mechanism instead of using the flag. Kanin chose "fix
+BK-0030 first" over running the one command himself, so nothing was committed
+under a false human claim.
+
+`.githooks/pre-commit` now honours SACRED_OVERRIDE_FILES with the same scope
+semantics as the PreToolUse layer, and both layers run ONE implementation: the
+hook delegates to `scripts/sacred_scope.py`, which LOADS
+`.claude/hooks/file_tiers.py` and `.claude/hooks/path-allowlist.py` rather
+than copying either. CLAUDE_HUMAN_OVERRIDE stays what its own message says it
+is. Fix at 555c8d3; the stranded Phase 4.G `docs/MASTER_PLAN.md` edit was then
+committed through the new path, which is what proves the path works end to end
+rather than only in a test.
+
+Single-sourcing also closed a defect nobody had raised: the hook's own regex
+covered 6 of the tier map's 18 patterns, so staged edits to
+`docs/architecture.md`, `.claude/rules/*`, `.claude/hooks/*.py`,
+`.claude/settings.json`, `schemas/*.schema.json`, `.memory/T3_procedural/*`
+and `backtest/holdout_manifest.json` had been passing the commit layer
+unchecked. The gate is now stricter than it was.
+
+One thing is NOT resolved, recorded as BK-0031 (medium): the commit gate
+guards the tier map but is not IN it. Nothing under `.githooks/` is sacred, so
+an agent that wanted to stop being gated could edit the commit hook rather
+than the PreToolUse hook and no guard would object. That is also why this fix
+needed no pre-authorization. Adding `.githooks/` to the tier map is an edit to
+`file_tiers.py`, which is itself Tier 1 — an agent changing which files govern
+it is the autonomy-framework edit CLAUDE.md reserves to you, so it was
+recorded, not done.
+
+Keeping the block above rather than deleting it: it is the clearest statement
+of why an agent should refuse a convenient flag, and the refusal is what
+produced the fix.
