@@ -148,12 +148,22 @@ class FamilyStats:
       used_fallback:  True when sr_var is the 1.0 fallback.
       sharpes:        The Sharpe values the variance was computed
                       over (forensics / tests).
+      excluded_superseded_window:
+                      BK-0025 (2026-12-03). Rows left OUT of the V pool
+                      (``sharpes``) because they were computed on a dev
+                      window the manifest has since replaced AND the same
+                      strategy has a row on its current window. They are
+                      still counted in ``n_trials``. Each entry is a
+                      dict: trial_id, strategy_id, sharpe, row_window,
+                      current_window, reason. Additive, defaulted field,
+                      so every existing constructor call is unchanged.
     """
     family: str | None
     n_trials: int
     sr_var: float
     used_fallback: bool
     sharpes: tuple[float, ...]
+    excluded_superseded_window: tuple[dict, ...] = ()
 
 
 def load_families() -> dict:
@@ -211,13 +221,199 @@ def is_neutral(strategy_id: str) -> bool:
     return bool(entry.get("neutral", False)) if entry else False
 
 
+# ── BK-0025: dev-window comparability ────────────────────────────────────────
+#
+# A manifest regeneration moves a strategy's holdout_start, so a row written
+# before it and a row written after it measured DIFFERENT dev windows. Found
+# 2026-11-29 (megaloop STAGE 1): CryptoDualMomentum +1.9006 on a dev window
+# ending 2025-09-22 against a replication on one ending 2025-05-01 — two
+# numbers that read as comparable and are not, and that family_sharpe_stats
+# pooled into one V[SR] on exactly that assumption. The old window cannot be
+# re-measured either: it now overlaps the holdout.
+#
+# The rule (owner, 2026-12-02): a row computed on a SUPERSEDED window must
+# not be pooled, with the reason recorded — "excluded from V and N pooling,
+# or kept per-window, whichever the existing design supports". Applied as:
+#
+#   V (the Sharpe pool)  EXCLUDES it. Its Sharpe measured a different window
+#                        from the strategy's current row, so pooling both is
+#                        pooling incomparable numbers — the BK-0025 defect.
+#   N (the trial count)  KEEPS it. CLAUDE.md "Every experiment counts": a
+#                        regeneration does not make a past trial untried, and
+#                        unlike a tooling-defect `superseded_by` tag it does
+#                        not make the draw invalid. Measured 2026-12-03 on the
+#                        live log, dropping these rows from N would have cut
+#                        N_used for carry 12->6, cs-momentum-rotation 16->10
+#                        and sentiment-attention 12->6 — a loosening of the
+#                        v3 gate (which reads N, not V) that the defect never
+#                        asked for.
+#
+# "Superseded" is defined conservatively: the row's window differs from the
+# strategy's CURRENT manifest window AND the strategy already has a row on
+# that current window. A strategy never re-run on the new window keeps its
+# only Sharpe in V too.
+
+
+def _norm_ts(value: object) -> str | None:
+    """Normalise an ISO timestamp to a UTC ISO string, or None."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    from datetime import datetime, timezone
+
+    s = value.strip().replace("Z", "+00:00")
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).isoformat()
+
+
+def _regen_events() -> list[dict]:
+    """regenerated=true events from holdout_access.log, in file order."""
+    from backtest import holdout as _holdout
+
+    path = _holdout._ACCESS_LOG_PATH
+    if not Path(path).exists():
+        return []
+    return list(iter_jsonl_filtered(path, lambda e: bool(e.get("regenerated"))))
+
+
+def row_window(row: dict, regen: list[dict] | None = None) -> str | None:
+    """The holdout_start (dev-window end) a trials.log row was computed on.
+
+    The row's own ``split_holdout_start`` wins — it is what the writer
+    recorded at the row's ts. A row without it is placed by replaying the
+    access log: the ``new_holdout_start`` of the last regeneration of that
+    strategy at or before the row's ts. Returns None when neither source
+    answers; an unknown window is never treated as a mismatch.
+    """
+    own = _norm_ts(row.get("split_holdout_start"))
+    if own is not None:
+        return own
+    ts = _norm_ts(row.get("ts"))
+    if ts is None:
+        return None
+    events = _regen_events() if regen is None else regen
+    found: str | None = None
+    for ev in events:
+        if ev.get("strategy_id") != row.get("strategy_id"):
+            continue
+        ev_ts = _norm_ts(ev.get("ts"))
+        if ev_ts is not None and ev_ts <= ts:
+            found = _norm_ts(ev.get("new_holdout_start")) or found
+    return found
+
+
+def current_window(strategy_id: str) -> str | None:
+    """The strategy's CURRENT holdout_start per the manifest, or None.
+
+    Read-only: ``load_manifest`` never touches holdout data or the access
+    log. None when the manifest is unavailable or the strategy is absent.
+    """
+    from backtest import holdout as _holdout
+
+    try:
+        entry = _holdout.load_manifest().get(strategy_id)
+    except Exception:  # noqa: BLE001 - absent manifest = unknown window
+        return None
+    if not isinstance(entry, dict):
+        return None
+    return _norm_ts(entry.get("holdout_start"))
+
+
+def _superseded_window_ids(rows: list[dict]) -> dict[int, dict]:
+    """Map ``id(row)`` -> exclusion record for each superseded-window row.
+
+    ``rows`` are the candidate (non-superseded full_cpcv/final_gate) rows
+    of a family, finite Sharpe or not: a CPCVError row on the current
+    window still proves the current window HAS been measured.
+    """
+    regen = _regen_events()
+    by_sid: dict[str, list[dict]] = {}
+    for r in rows:
+        by_sid.setdefault(str(r.get("strategy_id")), []).append(r)
+    out: dict[int, dict] = {}
+    for sid, srows in by_sid.items():
+        cur = current_window(sid)
+        windows = [(r, row_window(r, regen)) for r in srows]
+        if cur is None:
+            # Strategy absent from the manifest: its latest row (file
+            # order) defines the current window.
+            known = [w for _, w in windows if w is not None]
+            cur = known[-1] if known else None
+            cur_src = "latest row (strategy absent from manifest)"
+        else:
+            cur_src = "manifest holdout_start"
+        if cur is None:
+            continue
+        if not any(w == cur for _, w in windows):
+            continue  # never re-run on the current window: keep its draws
+        for r, w in windows:
+            if w is not None and w != cur:
+                out[id(r)] = {
+                    "trial_id": r.get("trial_id"),
+                    "strategy_id": sid,
+                    "sharpe": r.get("sharpe"),
+                    "row_window": w,
+                    "current_window": cur,
+                    "reason": (
+                        f"BK-0025: computed on a dev window ending {w}; the "
+                        f"{cur_src} is now {cur} and the strategy has a row "
+                        "on that window, so this Sharpe is not comparable "
+                        "and is excluded from the V[SR] pool (still counted "
+                        "in N: a regeneration does not untry a trial)"
+                    ),
+                }
+    return out
+
+
+def window_drift(strategy_id: str, holdout_start: str | None) -> list[dict]:
+    """Prior non-superseded full_cpcv/final_gate rows of ``strategy_id``
+    computed on a DIFFERENT dev window from ``holdout_start``.
+
+    BK-0025 candidate fix (a): a write-time signal that a new row is not a
+    replication on the same data as the strategy's earlier rows. Returns
+    one dict per drifting row (trial_id, ts, sharpe, row_window); empty
+    when the window is unknown or every prior row matches.
+    """
+    target = _norm_ts(holdout_start)
+    if target is None:
+        return []
+    from backtest import trials as _trials
+
+    regen = _regen_events()
+    out: list[dict] = []
+    for ev in iter_jsonl_filtered(
+        _trials._TRIALS_LOG_PATH,
+        lambda e: (
+            e.get("strategy_id") == strategy_id
+            and e.get("trial_type") in {"full_cpcv", "final_gate"}
+            and not e.get("superseded_by")
+        ),
+    ):
+        w = row_window(ev, regen)
+        if w is not None and w != target:
+            out.append({
+                "trial_id": ev.get("trial_id"),
+                "ts": ev.get("ts"),
+                "sharpe": ev.get("sharpe"),
+                "row_window": w,
+            })
+    return out
+
+
 def family_sharpe_stats(strategy_id: str) -> FamilyStats:
     """Compute the per-family trial count and cross-trial Sharpe
     variance for `strategy_id` from trials.log.
 
     Row filter (per family member): trial_type in {full_cpcv,
-    final_gate}, superseded_by unset, sharpe finite.  See FamilyStats
-    docstring for the rationale on excluding CPCVError rows.
+    final_gate}, superseded_by unset, sharpe finite.  BK-0025: a row
+    computed on a superseded dev window (see `_superseded_window_ids`)
+    still counts in N but is left out of the V pool; it is returned in
+    ``excluded_superseded_window`` with its reason.  See FamilyStats docstring for the rationale on
+    excluding CPCVError rows.
 
     Fallback (warns): no family entry, or < 2 finite Sharpes in the
     family -> sr_var = 1.0, n_trials = however many finite rows were
@@ -243,25 +439,36 @@ def family_sharpe_stats(strategy_id: str) -> FamilyStats:
     # families.py; dsr.py imports both).
     from backtest import trials as _trials
 
-    sharpes: list[float] = []
-    for ev in iter_jsonl_filtered(
+    candidates = list(iter_jsonl_filtered(
         _trials._TRIALS_LOG_PATH,
         lambda e: (
             e.get("strategy_id") in members
             and e.get("trial_type") in {"full_cpcv", "final_gate"}
             and not e.get("superseded_by")
         ),
-    ):
+    ))
+    off_window = _superseded_window_ids(candidates)
+
+    sharpes: list[float] = []   # the V pool: one dev window per strategy
+    excluded: list[dict] = []
+    n = 0                       # N: every finite-Sharpe draw, any window
+    for ev in candidates:
         sh = ev.get("sharpe")
-        if isinstance(sh, (int, float)) and math.isfinite(sh):
+        finite = isinstance(sh, (int, float)) and math.isfinite(sh)
+        if finite:
+            n += 1
+        if id(ev) in off_window:
+            excluded.append(off_window[id(ev)])
+            continue
+        if finite:
             sharpes.append(float(sh))
 
-    n = len(sharpes)
-    if n < 2:
+    if len(sharpes) < 2:
         if fam is not None:
             warnings.warn(
-                f"[families] family {fam!r} has {n} finite-Sharpe "
-                f"trial(s) in trials.log; falling back to V[SR]=1.0 "
+                f"[families] family {fam!r} has {len(sharpes)} "
+                f"window-comparable finite-Sharpe trial(s) in trials.log "
+                f"({n} counted in N); falling back to V[SR]=1.0 "
                 "(conservative) for the eq.7 scaling.",
                 stacklevel=2,
             )
@@ -271,24 +478,30 @@ def family_sharpe_stats(strategy_id: str) -> FamilyStats:
             sr_var=_FALLBACK_SR_VAR,
             used_fallback=True,
             sharpes=tuple(sharpes),
+            excluded_superseded_window=tuple(excluded),
         )
 
-    mean = sum(sharpes) / n
-    var = sum((s - mean) ** 2 for s in sharpes) / n  # population variance
+    k = len(sharpes)
+    mean = sum(sharpes) / k
+    var = sum((s - mean) ** 2 for s in sharpes) / k  # population variance
     return FamilyStats(
         family=fam,
         n_trials=n,
         sr_var=float(var),
         used_fallback=False,
         sharpes=tuple(sharpes),
+        excluded_superseded_window=tuple(excluded),
     )
 
 
 __all__ = [
     "FamilyConfigError",
     "FamilyStats",
+    "current_window",
     "family_of",
     "family_sharpe_stats",
     "is_neutral",
     "load_families",
+    "row_window",
+    "window_drift",
 ]

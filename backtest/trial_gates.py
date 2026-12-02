@@ -40,6 +40,7 @@ from __future__ import annotations
 import math
 import pathlib
 import re
+import warnings
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -90,6 +91,11 @@ class TrialGateResult:
     median_hold_bars: int
     notes_marker: str
     reasons: tuple[str, ...] = field(default_factory=tuple)
+    #: BK-0025: this strategy's prior rows computed on a DIFFERENT dev
+    #: window from the manifest's current one. Non-empty means this trial
+    #: is NOT a replication of those rows on the same data; the count is
+    #: also written into ``notes_marker`` so the row itself records it.
+    window_drift: tuple[dict, ...] = field(default_factory=tuple)
 
     @property
     def n_family(self) -> int:
@@ -226,6 +232,29 @@ def apply_trial_gates(
         failed = [k for k, v in econ["criteria"].items() if v is not True]
         reasons.append("economic gate failed: " + ", ".join(failed))
 
+    # ── 3. BK-0025 window comparability (a signal, never a gate) ──────
+    # A trial always runs on the manifest's CURRENT window. If the same
+    # strategy has rows on an earlier window, a side-by-side reading of the
+    # two Sharpes compares different data, and the old window cannot be
+    # re-measured (it now overlaps the holdout). Say so at write time.
+    cur = _families.current_window(strategy_id)
+    drift = tuple(_families.window_drift(strategy_id, cur)) if cur else ()
+    drift_marker = ""
+    if drift:
+        olds = sorted({d["row_window"][:10] for d in drift})
+        drift_marker = (
+            f"; window_drift={len(drift)} prior row(s) on dev window(s) "
+            f"ending {','.join(olds)} vs current {cur[:10]} (BK-0025: not "
+            "comparable)"
+        )
+        warnings.warn(
+            f"[trial_gates] {strategy_id}: {len(drift)} prior row(s) were "
+            f"computed on dev window(s) ending {', '.join(olds)}; the "
+            f"manifest window now ends {cur[:10]}. This trial is NOT a "
+            "replication of those rows on the same data (BK-0025).",
+            stacklevel=2,
+        )
+
     return TrialGateResult(
         strategy_id=strategy_id,
         stage=stage,
@@ -237,8 +266,10 @@ def apply_trial_gates(
         median_hold_bars=int(median_hold_bars),
         notes_marker=(
             dsr_notes_marker(dsr_res) + f"; gate_version={_gate.GATE_VERSION}"
+            + drift_marker
         ),
         reasons=tuple(reasons),
+        window_drift=drift,
     )
 
 

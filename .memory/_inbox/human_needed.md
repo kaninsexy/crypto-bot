@@ -172,3 +172,43 @@ recorded, not done.
 Keeping the block above rather than deleting it: it is the clearest statement
 of why an agent should refuse a convenient flag, and the refusal is what
 produced the fix.
+
+
+=== HUMAN NEEDED ===
+id:        bk0025-duplicate-row-supersession
+raised:    2026-12-03 ICT
+stage:     crypto follow-up loop 2026-12-02, STAGE 1 (BK-0025)
+tripwire:  5.1 (a trials.log write not via record_trial)
+
+What I was about to do
+Mark the duplicate CryptoDualMomentum replication row of 2026-12-02 01:59
+(trial_id 1ef86b26a9b84104b3d7a578fdbe7c47) as superseded by the 01:58 row
+(trial_id 7a99fbd80ddf485786e7d8bd695a8d40), "using the existing supersession
+mechanism (append-only)", as the start prompt directs.
+
+Why it stops here
+The existing mechanism is NOT append-only. trials.py's `superseded_by` is an
+IN-PLACE tag on the row itself (Policy (c), docs/research_log.md 2026-04-26;
+its only precedent, scratch/backfill_and_supersede_2026_06_11.py, rewrote
+seven existing lines under a scoped 2026-06-11 pre-authorization). Doing it
+here is a trials.log write not via record_trial (tripwire 1), and
+backtest/trials.log is not in this session's SACRED_OVERRIDE_FILES. No
+append-only supersession record exists to use instead, and inventing one
+(a sidecar ledger that count_trials_for_dsr honours) would be a trials.log
+schema-semantics change, which the prompt lists as NOT authorized.
+The two rows are identical except trial_id and ts. The only effect of
+leaving it is count_trials_for_dsr("CryptoDualMomentum") = 2 instead of 1,
+which errs CONSERVATIVE; family N/V are unaffected (both Sharpes are NaN).
+
+Recommendation
+needs a design discussion -- either (a) pre-authorize one scoped in-place
+tag (SACRED_OVERRIDE_FILES=backtest/trials.log, superseded_by=
+"duplicate-of:7a99fbd80ddf485786e7d8bd695a8d40", the row-22 precedent), or
+(b) authorize an append-only supersession ledger as a schema extension.
+Tracked as BK-0032.
+
+State
+Stages completed: 0 (2feaccd); 1 harness part (this commit)
+Last commit:      2feaccd
+Harness:          pytest green, eval/run_tier1.py 158/158
+=== END ===
