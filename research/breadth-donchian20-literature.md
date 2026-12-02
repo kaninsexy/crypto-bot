@@ -224,3 +224,68 @@ the final trade.
   per new entry is **not** written: `backtest/holdout_access.log` is a
   Tier-1 file outside this session's authorization, and the annotation is
   provenance only — its absence consumes nothing (only a read event does).
+
+---
+
+## Outcome 2026-12-03 — RETIRE on dev (no holdout read)
+
+Appended after the run. Nothing above this line was changed.
+
+Run once by `scripts/run_d5_breadth_donchian20.py` at code commit `1473239`
+(rules locked at `a2a62c4`). trials.log row
+`ef28f00c126d4f57a604956cccac6694`, `full_cpcv`, verdict **retire**.
+Summary: `research/followup_2026_12/d5_stage3_summary.json`.
+
+| | 1x | 2x |
+|---|---|---|
+| net annualised Sharpe (full window) | **+0.9142** | **+0.8849** |
+| net PnL ($10k start) | +41,139.55 | +36,207.45 |
+| price PnL (gross of costs) | +82,587.53 | +79,652.81 |
+| funding PnL | −37,755.00 | −36,445.29 |
+| fees | 3,692.99 | 7,000.08 |
+| profit factor | 1.202 | 1.174 |
+| max drawdown | 78.3% | 79.4% |
+| trades | **284** | 284 |
+
+**Gate (each locked in §5):**
+
+| criterion | value | pass |
+|---|---|---|
+| DSR v3 >= 0.95 | **0.5271** (N_family 6 -> N_used 14, lrv 1.014, T 1,451) | no |
+| trades >= 200 | 284 | **yes** |
+| profit factor >= 1.2 | 1.202 | yes |
+| max drawdown <= 50% | 78.3% | no |
+| net SR >= 0.5 at 1x, > 0 at 2x | +0.914 / +0.885 | yes |
+| beat BTC buy-and-hold on Sharpe or Calmar | SR 0.914 vs 1.002; Calmar 0.644 vs 0.727 | no |
+| White Reality Check p <= 0.05 | **p 0.486** (V observed −0.00086) | no |
+
+**What it means, against the pre-registration.**
+
+1. **The trade-count question is answered.** 284 trades clears the 200
+   floor and CPCV ran 10 valid paths, so this is a **measured** result, not
+   D2's "untestable" — the first measured answer to the 20-day breakout
+   question on this substrate, as §5.1 said it would be.
+2. **The edge does not survive measurement.** Full-window SR +0.91 is below
+   BTC buy-and-hold's 1.00 over the same window, drawdown is 78%, and the
+   CPCV block-local returns average about zero (path Sharpe mean −0.03, p50
+   −0.62, p95 +2.34). The full-window number rests on positions held
+   through long trends that a 146-bar block — 90 bars of it warmup —
+   cannot see; block-locally there is nothing for DSR or the Reality Check
+   to find.
+3. **The price edge is real, and funding eats nearly half of it.** Gross
+   price PnL +82.6k against funding −37.8k: a long-only trend book on perps
+   pays the crowd's funding exactly when trends run hardest. Fees are small
+   (3.7k) and doubling them barely moves the result (SR +0.885). Not a
+   cost-killed design — a funding-taxed, drawdown-killed one.
+4. **§7 diagnostics.** BTC+ETH share of trade PnL **59.8%** (ETH alone
+   +22.2k, BTC about +1.3k): breadth added trades, but the profit is still
+   mostly one coin. Churn exits **7.4%** of strategy exits (21 of 282), so
+   the floor was not met by bookkeeping. Gross cap bound on **16.5%** of
+   days. Top-5 trades **45.4%** of total trade PnL. 42 symbols traded, 45
+   ever selected; universe non-empty from 2020-04-01, as §5.2 predicted.
+5. **As stated in advance (§5.1), D2's +1.10 was below the bar, and breadth
+   did not lift it:** the broader universe gave a LOWER Sharpe (+0.91), not
+   the roughly 70% higher one a DSR pass needed.
+
+**Holdout:** not read. The design failed dev, so there is no `final_gate`;
+the 2024-01-01 -> 2026-10-31 window remains virgin for D5.
