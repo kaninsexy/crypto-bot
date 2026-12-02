@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Layer-4 pre-commit hook for crypto-bot.
-# Spec: docs/architecture.md section E.4. Four checks:
-#   1. Sacred-harness diff block (defense-in-depth vs sacred-block.sh)
+# Spec: docs/architecture.md section E.4. Three checks:
+#   1+4. Sacred-harness diff block, delegated to scripts/sacred_scope.py so
+#        this layer and the PreToolUse layer run ONE tier map and ONE
+#        override parser (BK-0030). Honours BOTH SACRED_OVERRIDE_FILES (a
+#        scoped agent pre-authorization) and CLAUDE_HUMAN_OVERRIDE=1 (a
+#        human asserting the commit is theirs).
 #   2. Magic-number gate on strategies/*.py
 #   3. pytest -m fast with 60s ceiling
-#   4. validation_framework/ modification block (redundant with #1)
 # Activated via: git config core.hooksPath .githooks
 # Bypass: --no-verify (per CLAUDE.md "Git Safety Protocol")
 
@@ -14,28 +17,42 @@ ROOT=$(git rev-parse --show-toplevel)
 FAIL=0
 
 # ---------- CHECK 1+4: sacred-harness diff block ----------
-# Runtime artifacts + meta-docs: human-only by mandate S.
-# Default deny; humans bypass per-commit via CLAUDE_HUMAN_OVERRIDE=1.
-# This conservative default is appropriate because the new commit-
-# autonomy boundary means most commits are agent commits; sacred
-# edits are rare and need positive human consent.
-SACRED_REGEX='^(backtest/trials\.py$|backtest/holdout\.py$|validation_framework/|docs/validation_framework\.md$|^CLAUDE\.md$|docs/MASTER_PLAN\.md$)'
-SACRED_HITS=$(git diff --cached --name-only | grep -E "$SACRED_REGEX" || true)
-if [ -n "$SACRED_HITS" ]; then
-  if [ "${CLAUDE_HUMAN_OVERRIDE:-0}" != "1" ]; then
-    echo "BLOCKED: sacred-harness paths in staged diff:" >&2
-    echo "$SACRED_HITS" | sed 's/^/  /' >&2
-    echo "" >&2
-    echo "Per architecture.md section E.4 + .memory/T3_procedural/sacred_harness.md:" >&2
-    echo "  - trials.py, holdout.py, validation_framework/ are runtime audit artifacts" >&2
-    echo "  - CLAUDE.md, MASTER_PLAN.md, validation_framework.md are meta-docs" >&2
-    echo "  Both classes are human-only; agents must propose, not commit." >&2
-    echo "" >&2
-    echo "If this is a legitimate human commit, set CLAUDE_HUMAN_OVERRIDE=1:" >&2
-    echo "  CLAUDE_HUMAN_OVERRIDE=1 git commit -F - <<'EOF' ... EOF" >&2
-    FAIL=1
+# Runtime artifacts + meta-docs + the guard layer: default deny.
+#
+# TWO override paths, and they are DIFFERENT CLAIMS (BK-0030, 2026-12-02):
+#   SACRED_OVERRIDE_FILES  — a scoped pre-authorization an agent was GIVEN,
+#                            per CLAUDE.md's "Pre-authorization exception".
+#   CLAUDE_HUMAN_OVERRIDE  — a human asserting THEY made this commit.
+# Before this, only the second existed here, so a pre-authorized agent could
+# edit a sacred file and then not commit it except by claiming to be human —
+# a false claim in the audit trail of the one file class whose purpose is an
+# honest audit trail. An agent must never set CLAUDE_HUMAN_OVERRIDE.
+#
+# The decision is DELEGATED to scripts/sacred_scope.py, which loads the ONE
+# tier map (.claude/hooks/file_tiers.py) and the ONE override parser
+# (.claude/hooks/path-allowlist.py). This hook used to carry its own inline
+# regex covering six of the tier map's eighteen patterns — so a staged edit
+# to docs/architecture.md, .claude/rules/*, .claude/hooks/*.py,
+# .claude/settings.json, schemas/*.schema.json, .memory/T3_procedural/* or
+# backtest/holdout_manifest.json passed this gate with no check at all. Two
+# copies of one list, out of agreement, is BK-0023; there is now one.
+#
+# FAIL CLOSED: if the checker cannot run (no python3, import failure, git
+# failure) this BLOCKS. A guard that cannot identify a sacred file must deny.
+SACRED_RC=0
+if command -v python3 >/dev/null 2>&1; then
+  python3 "$ROOT/scripts/sacred_scope.py" --staged
+  SACRED_RC=$?
+else
+  echo "FAIL-CLOSED: python3 not found; cannot run the sacred-scope check." >&2
+  SACRED_RC=2
+fi
+if [ "$SACRED_RC" -ne 0 ]; then
+  if [ "${CLAUDE_HUMAN_OVERRIDE:-0}" = "1" ]; then
+    echo "NOTE: CLAUDE_HUMAN_OVERRIDE=1 set; allowing sacred-harness diff" >&2
+    echo "      (human-asserted commit, NOT a scoped pre-authorization)." >&2
   else
-    echo "NOTE: CLAUDE_HUMAN_OVERRIDE=1 set; allowing sacred-harness diff." >&2
+    FAIL=1
   fi
 fi
 
