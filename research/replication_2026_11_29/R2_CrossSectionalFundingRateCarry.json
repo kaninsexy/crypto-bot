@@ -1,0 +1,67 @@
+{
+  "tag": "R2",
+  "strategy_id": "CrossSectionalFundingRateCarry",
+  "trial_id": "9fb101a9a89d49f4a4105bab6b36a614",
+  "verdict": "retire",
+  "sharpe_1x": 0.5141,
+  "sharpe_2x": 0.5141,
+  "metrics": {
+    "net_profit_usdt": 13742.528533698023,
+    "profit_factor": 1.1196043789616932,
+    "n_trades": 579,
+    "max_drawdown_pct": 48.199,
+    "total_fees_usdt": 0.0,
+    "win_rate_pct": 51.81,
+    "gross_profit": 128642.40638933663,
+    "gross_loss": 114899.87785563857
+  },
+  "median_hold_bars": 1,
+  "gate": {
+    "dsr": 0.17639670610586183,
+    "dsr_pass": false,
+    "economic_pass": false,
+    "all_pass_per_trial": false,
+    "n_family": 5,
+    "n_used": 10,
+    "lrv_ratio": 1.326983183477117,
+    "criteria": {
+      "net_profit_positive": true,
+      "profit_factor_ok": false,
+      "trade_count_ok": true,
+      "drawdown_ok": true,
+      "net_sharpe_1x_ok": true,
+      "net_sharpe_2x_ok": true,
+      "beats_benchmark": true
+    },
+    "values": {
+      "net_profit_usdt": 13742.528533698023,
+      "profit_factor": 1.1196043789616932,
+      "n_trades": 579,
+      "max_drawdown_pct": 48.199,
+      "sharpe_1x": 0.6767515941314488,
+      "sharpe_2x": 0.6767515941314488,
+      "gate_version": "v2-economic-2026-11-29",
+      "thresholds": {
+        "min_trades": 200,
+        "min_profit_factor": 1.2,
+        "max_drawdown_pct": 50.0,
+        "min_net_sharpe_1x": 0.5,
+        "min_net_sharpe_2x": 0.0
+      },
+      "benchmark": {
+        "bm_sharpe": 0.7454756520182447,
+        "bm_cagr_pct": 30.91616236462651,
+        "bm_max_dd_pct": 76.6257288030673,
+        "bm_calmar": 0.40346973330697955,
+        "strategy_sharpe": 0.6767515941314488,
+        "strategy_calmar": 0.4587549482036847,
+        "beats_on_sharpe": false,
+        "beats_on_calmar": true
+      }
+    },
+    "reasons": [
+      "DSR 0.1764 < 0.95 (N used 10, lrv 1.327)",
+      "economic gate failed: profit_factor_ok"
+    ]
+  }
+}

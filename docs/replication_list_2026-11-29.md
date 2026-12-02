@@ -146,3 +146,76 @@ way. That limitation is stated here rather than discovered later.
   momentum.** It is evidence about the design's trade cadence against a
   200-trade floor.
 - **Reading the 2-candidate Reality Check as meaningful power.**
+
+---
+
+# OUTCOME — appended 2026-11-29 AFTER the run
+
+The pre-registration above is unchanged. This section records what
+happened.
+
+| # | strategy_id | SR then (2026-05) | SR now | n_trades | DSR v3 | economic | verdict |
+|---|---|---|---|---|---|---|---|
+| R1 | `CryptoDualMomentum` | +1.9006 | **+0.4061** | 18 (headline) | — CPCVError | not reached | **retire** |
+| R2 | `CrossSectionalFundingRateCarry` | +1.0964 | **+0.5141** | 579 | **0.1764** | fail (profit factor) | **retire** |
+
+**Both retire. Neither reached `final_gate`, so NO holdout was read.**
+
+## R1 — retired for a SAMPLE-SIZE reason, exactly as pre-registered
+
+`CPCVError: more than 50% of blocks have insufficient trades; CPCV
+unreliable (valid 0/6 blocks)`. The headline run produced **18 trades**
+over 1,581 daily bars. A retire row was written through the sentinel
+handler per `.claude/rules/backtest.md` (verdict retire, sr=nan,
+n_trades=0, the error in the notes).
+
+This is the Phase 4.F *untestable rather than killed* outcome, and the
+pre-registration said so before the run. It is **not** evidence about
+momentum.
+
+## R2 — a real measurement, and it fails
+
+579 trades, so this one is genuinely tested. Net profit was **positive**
+(+$13,742 on a $10k notional base) but:
+
+- **profit factor below 1.2** — the criterion it failed;
+- **max drawdown 48.2%**, inside the new 50% cap but only just;
+- **DSR v3 = 0.1764** against the 0.95 bar, at N_used 10 with an LRV
+  ratio of 1.327 — i.e. its per-bar returns carry enough positive serial
+  correlation that the HAC correction raised its own bar by ~15%.
+
+## THE CONFOUND, and why it cannot be decomposed
+
+**Neither Sharpe is comparable to its 2026-05 value, because the dev
+window changed between them.** `backtest/holdout_access.log` records a
+`regenerated=true` event on **2026-06-11** for both strategies moving
+`holdout_start` **earlier**, from 2025-09-22 to 2025-05-01. The dev window
+is therefore **~4.7 months shorter** than the window the original rows
+were computed on.
+
+So the drop from +1.90 to +0.41 and from +1.10 to +0.51 has at least two
+candidate causes — a shorter dev window, and whatever the removed
+2025-05 → 2025-09 period contributed — and **this stage cannot separate
+them.** Measuring the designs on the old, longer window would mean
+reading 2025-05 → 2025-09, which is now **holdout**, and that is a
+tripwire. The decomposition is therefore not merely unperformed; it is
+**unavailable** without destroying the holdout for both designs.
+
+What can be said without reading anything: under the **current** manifest
+window and the **current** gate, neither design passes. That is the
+question STAGE 1 was asked, and it is answered.
+
+## Methodological finding
+
+A replication run after a manifest regeneration is **not** a replication
+on the same data, and nothing in the harness flags that. The trial row
+carries `split_holdout_start`, so the change is *recoverable* from the
+log — but only if someone thinks to compare it, and neither the verdict
+tree nor the trial writer does. Recorded as **BK-0025**.
+
+## Reality Check
+
+Not run: only one candidate produced a usable return series (R1 raised
+CPCVError before any block returns existed), and the check needs at least
+two. The pre-registration already recorded that a 2-candidate Reality
+Check would be weak by construction; with one it is undefined.
