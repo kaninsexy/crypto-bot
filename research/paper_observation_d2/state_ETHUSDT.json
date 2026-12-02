@@ -1,0 +1,10 @@
+{
+  "label": "observation-only, retired design D2, not a deployment candidate",
+  "balance": 10000.0,
+  "initial_balance": 10000.0,
+  "total_fees_paid": 0.0,
+  "compounded_profit": 0.0,
+  "candle_count": 0,
+  "position": null,
+  "trade_history": []
+}

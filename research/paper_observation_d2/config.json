@@ -1,0 +1,13 @@
+{
+  "label": "observation-only, retired design D2, not a deployment candidate",
+  "design": "D2 BTCETHDonchian20 (retired 2026-12-02, trials.log 17f23b0a...)",
+  "rule": "enter long close >= prior-20 high; exit close <= prior-10 low; 25% vol target from sigma_90; long/flat",
+  "pairs": [
+    "BTC/USDT",
+    "ETH/USDT"
+  ],
+  "timeframe": "1d",
+  "trading_mode": "paper",
+  "start_balance_each": 10000.0,
+  "fidelity_gaps": "see research/paper_observation_d2/README.md"
+}

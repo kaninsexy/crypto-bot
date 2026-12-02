@@ -1,0 +1,11 @@
+2026-12-03 01:04:38 | INFO    | [observation-only, retired design D2, not a deployment candidate] Exchange: connected to OKX in PAPER mode (public data only)
+2026-12-03 01:04:38 | INFO    | [observation-only, retired design D2, not a deployment candidate] Strategy initialized: D2-observation[BTCUSDT] (observation-only, retired design D2, not a deployment candidate) | BTC/USDT | 1d
+2026-12-03 01:04:38 | INFO    | [observation-only, retired design D2, not a deployment candidate] Paper trading started | Balance: $10,000.00 USDT | Fees: 0.02% limit / 0.04% market
+2026-12-03 01:04:38 | DEBUG   | [observation-only, retired design D2, not a deployment candidate] Fetching 300 × 1d candles for BTC/USDT:USDT…
+2026-12-03 01:04:39 | DEBUG   | [observation-only, retired design D2, not a deployment candidate] Fetched 300 candles. Latest close: 59482.6000
+2026-12-03 01:04:39 | INFO    | [observation-only, retired design D2, not a deployment candidate] BTC/USDT: weight 0.0000 -> HOLD; equity 10,000.00; closed bar 2026-12-01 00:00:00+00:00
+2026-12-03 01:04:39 | INFO    | [observation-only, retired design D2, not a deployment candidate] Strategy initialized: D2-observation[ETHUSDT] (observation-only, retired design D2, not a deployment candidate) | ETH/USDT | 1d
+2026-12-03 01:04:39 | INFO    | [observation-only, retired design D2, not a deployment candidate] Paper trading started | Balance: $10,000.00 USDT | Fees: 0.02% limit / 0.04% market
+2026-12-03 01:04:39 | DEBUG   | [observation-only, retired design D2, not a deployment candidate] Fetching 300 × 1d candles for ETH/USDT:USDT…
+2026-12-03 01:04:39 | DEBUG   | [observation-only, retired design D2, not a deployment candidate] Fetched 300 candles. Latest close: 1666.1200
+2026-12-03 01:04:39 | INFO    | [observation-only, retired design D2, not a deployment candidate] ETH/USDT: weight 0.0000 -> HOLD; equity 10,000.00; closed bar 2026-12-01 00:00:00+00:00
