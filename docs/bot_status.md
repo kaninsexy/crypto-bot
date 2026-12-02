@@ -1,8 +1,73 @@
 # Bot Status
 
-Last updated: 2026-09-02 (governance port from siamese-reconcile; Phase 4.F
+Last updated: 2026-12-02 (Phase 4.G trend-ensemble + listing-short batch
+CLOSED, 0 of 4 passers, no holdout read)
+Previously 2026-09-02 (governance port from siamese-reconcile; Phase 4.F
 perp-structural batch pending)
 Supersedes the 2026-04-17 snapshot (preserved in git history).
+
+## Phase 4.G — Trend-ensemble + listing-short batch (dev CPCV, 2026-12-02)
+
+**CLOSED 2026-12-02, 0 of 4 passers. NO HOLDOUT READ.** Full report:
+`docs/crypto_research_megaloop_2026-11_report.md`. Plan section: Phase 4.G
+in `docs/MASTER_PLAN.md`.
+
+Substrate: Binance USDT-M perpetuals, DAILY bars, 923-symbol universe
+(delisted INCLUDED - 31 symbols' data stops before 2026-10, LUNAUSDT and
+ANCUSDT both at 2022-05-13). Dev `2020-01-01 -> 2024-01-01`. Engine
+`backtest/engine_cs.py` via the NEW `backtest/cpcv_cs.py`; `leverage=1.0`
+so no pre-registered exit is pre-empted by a margin call.
+
+| design | family | n | SR 1x | SR 2x | DSR | bar | economic | verdict |
+|---|---|---|---|---|---|---|---|---|
+| D1 TrendEnsembleDonchian | `trend-tsmom` | 949 | +0.4563 | +0.4298 | 0.2116 | 1.64 | fail | retire |
+| D2 BTCETHDonchian20 | `trend-tsmom` | 58 | +1.1039 | +1.0813 | CPCVError | 1.64 | n/a | retire |
+| D3 BTCETHDonchian20_NegFunding | `trend-tsmom` | 58 | +1.1188 | +1.0959 | CPCVError | 1.64 | n/a | retire |
+| D4 NewListingShort | `listing-short` (NEW) | 203 | +0.1188 | +0.0996 | 0.3886 | 1.08 | fail | retire |
+
+Gross-vs-net decomposition, 1x costs, $10,000 initial:
+
+| design | net | price PnL | funding PnL | fees | max DD |
+|---|---|---|---|---|---|
+| D1 | +980.11 | +1,499.56 | -459.36 | 60.10 | 13.3% |
+| D2 | +21,843.56 | +28,680.59 | -6,234.82 | 602.21 | 30.9% |
+| D3 | +22,974.97 | +29,989.30 | -6,371.27 | 643.06 | 31.5% |
+| D4 | +144.83 | **-498.49** | **+817.01** | 173.69 | 27.6% |
+
+Reality Check: p = **0.7280** on the purged CPCV-block basis (D1 and D4,
+the only two with block series); p = **0.0245** on a full-window basis
+across all four, best candidate D3. Neither is a pass - the gate is DSR
+AND economic AND Reality Check, and D3 fails the first two.
+
+**Read these three facts together or not at all.**
+
+1. **D2/D3 are UNTESTABLE at this universe size, not killed.** The only
+   profitable designs in the batch (+218% / +230% over four years, PF
+   ~1.95, Sharpe ~1.10 surviving 2x costs) retire on **58 trades** against
+   a 200-trade floor and 1 valid CPCV block of 10. Their own section 5.2
+   pre-registered this as the most likely failure mode before any data
+   ran. **This is not a verdict on trend-following.**
+2. **D4's mechanism was REFUTED while its bottom line was positive.**
+   Price PnL is negative; the entire profit is funding a short receives,
+   and 2x costs take net to -11.92. Top 5 trades +1,639.69 against a
+   total trade PnL of +62.03 (26.4x), so the edge is a lottery on a few
+   collapses. 2 liquidations survived `leverage=1.0`: two listings gapped
+   from under +50% to past +98% in one bar, so the pre-registered stop
+   could not be honoured.
+3. **D1's edge is real, diversified and too small.** 949 trades, 64
+   symbols, 36 active months, top-5 share 21% - healthy shape, SR +0.46
+   against a 1.64 bar.
+
+Stage 1 replications, same batch: CryptoDualMomentum +1.9006 -> +0.4061
+(CPCVError, 18 trades) and CrossSectionalFundingRateCarry +1.0964 ->
++0.5141 (579 trades, DSR 0.1764). **Both confounded by the 2026-06-11
+holdout regeneration**, which moved `holdout_start` 2025-09-22 ->
+2025-05-01; the decomposition is permanently unavailable because measuring
+the original window means reading what is now holdout (BK-0025).
+
+Defects: BK-0026, BK-0027 (delivery futures in the kline cache would have
+manufactured a D4 edge), BK-0028, BK-0029 (no weight-based strategy can
+reach paper mode).
 
 ## Current state (2026-09-02)
 

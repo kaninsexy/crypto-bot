@@ -513,6 +513,108 @@ Two of three run displacement strategies are wrong-signed BEFORE fees
 signal is also wrong-signed gross — not merely cost-buried. Buy-and-
 hold dev Sharpe is +0.49 over the same window.
 
+## Phase 4.G outcomes (2026-12-02)
+
+Source: `docs/crypto_research_megaloop_2026-11_report.md` and Phase 4.G in
+`docs/MASTER_PLAN.md`. Substrate: Binance USDT-M perpetuals, DAILY bars,
+923-symbol universe with delisted symbols included; dev
+`2020-01-01 -> 2024-01-01`; holdout untouched. All four **retire**.
+
+### TrendEnsembleDonchian (D1) - RETIRE, edge real but too small
+
+`trend-tsmom`. 20 coins x 9 Donchian lookbacks, monthly top-20-by-volume
+re-selection, long-only, 25% vol target, gross cap 2.0.
+
+SR 1x **+0.4563**, 2x +0.4298, against a required **1.64**. DSR 0.2116
+(N 3 -> 11, lrv 1.000). Economic gate failed `net_sharpe_1x_ok` and
+`beats_benchmark`. 949 trades across 64 of 265 eligible symbols.
+
+Diagnosis: **not a broken design, a small one.** The shape is healthy -
+top-5 trades are 21% of total PnL, 36 active months, price PnL +1,499
+against -459 funding and only 60 in fees. The ensemble did what it
+claimed; the claim was just worth about a third of what the bar needs.
+
+### BTCETHDonchian20 (D2) - RETIRE on sample size, NOT on mechanism
+
+`trend-tsmom`. BTCUSDT + ETHUSDT, enter >= prior-20-day high, exit <=
+prior-10-day low, 25% vol target.
+
+SR 1x **+1.1039**, 2x +1.0813. Net **+21,843.56** on 10,000 - +218% over
+four years. Profit factor 1.95. Max DD 30.9%. Price PnL +28,680.59,
+funding -6,234.82, fees 602.21.
+
+**Retires on 58 trades** against the 200-trade floor, with
+`CPCVError: more than 50% of blocks have fewer than 5 trades (valid 1/10)`
+so no DSR could be computed at all.
+
+This is Phase 4.F's *untestable rather than killed* outcome. Section 5.2 of
+`research/btceth-donchian20-literature.md` named "fewer than 200 trades"
+as the most likely failure mode **before the run**, reasoning that two
+coins and one lookback over four years produce tens of round trips, not
+hundreds. That is exactly what happened. **Nothing in this row is evidence
+about whether 20-day breakouts work**, and the Summary below must not be
+read that way.
+
+### BTCETHDonchian20_NegFunding (D3) - RETIRE, same sample-size wall
+
+D2 plus one overlay: when a coin's 30-day mean funding (window ending the
+prior day) is negative, its vol target rises 25% -> 37.5%.
+
+SR 1x **+1.1188**, 2x +1.0959, net **+22,974.97** (+230%). Same 58 trades,
+same CPCVError.
+
+**The overlay helped, marginally and inconclusively:** +0.0149 Sharpe and
++1,131 net over D2. Section 7 required reporting the number of distinct
+negative-funding episodes the overlay fires in, because the K33 evidence
+base is six *clustered* episodes and an improvement one or two episodes
+wide is anecdote. At this trade count the D3-vs-D2 difference cannot be
+distinguished from noise, and the overlay was pre-registered as weakly
+evidenced for precisely that reason.
+
+D3 is the **best candidate on the full-window Reality Check basis**
+(p = 0.0245, V = 0.0362, across all four). It still retires: a Reality
+Check p-value is not a pass, and D3 fails both DSR and the economic gate.
+
+### NewListingShort (D4) - RETIRE, mechanism REFUTED
+
+`listing-short` - the one new category this batch opened, which therefore
+now contains exactly one retired design.
+
+Short the day-2 close of a new USDT-M perp listing, exit the day-20 close
+or on a +50% stop checked against the daily high, 5% of equity per
+position, at most 10 open, skipping entries where funding is below
+-0.10%/8h or annualises above 300%.
+
+SR 1x **+0.1188**, 2x +0.0996, against a required **1.08** - the lowest
+bar in the batch, because a new family carries no multiple-testing
+history. DSR 0.3886 (N 1 -> 2). Economic gate failed `profit_factor_ok`,
+`net_sharpe_1x_ok`, `beats_benchmark`. 203 trades across 203 symbols.
+
+**The bottom line was positive and the hypothesis is still refuted.**
+Price PnL **-498.49**, funding PnL **+817.01**, fees 173.69. The claimed
+mechanism is price decay after listing; price lost money. What earned was
+the funding a short receives, which is a different trade. At 2x costs net
+is **-11.92**.
+
+Three further section-7 disqualifications:
+
+- **Concentration.** Top 5 trades +1,639.69 against a total trade PnL of
+  +62.03 - a 26.4x ratio, where section 7 set "roughly half" as the limit
+  past which the edge is a lottery on rug-pulls rather than a decay
+  harvest.
+- **The stop could not always be honoured.** 2 liquidations despite
+  `leverage=1.0` (a +98% move), i.e. two listings gapped from under +50%
+  to past +98% in a single bar. A real property of shorting new listings.
+- **Event supply was adequate**, so this is NOT a sample-size outcome: 254
+  qualifying dev listings after the left-censoring guard, across 44
+  distinct listing months, 203 of them actually entered.
+
+Near-miss worth recording: the kline cache holds quarterly **delivery**
+futures (`BTCUSDT_210326` and kin) whose first kline looks exactly like a
+new listing and whose price converges to spot by expiry. A universe built
+by globbing the cache directory would have given D4 a structurally
+profitable short and called it listing decay (BK-0027).
+
 ## Summary
 
 ~44 designs tested end-to-end since Phase 3c (`docs/research_revival_2026-09.md`

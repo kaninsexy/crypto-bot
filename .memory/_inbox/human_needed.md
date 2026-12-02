@@ -90,3 +90,51 @@ which scopes the grant to one process for one run. Keeping the block above for
 the record rather than deleting it: the failure mode it describes -- an
 authorization that exists in the prompt but has no transport to the hook --
 will recur in any session not started from that launch line.
+
+
+=== HUMAN NEEDED ===
+id:        masterplan-commit-needs-human-flag
+raised:    2026-12-02 1130 ICT
+stage:     megaloop STAGE 6 (Phase 4.G close)
+tripwire:  judgement (adjacent to escalation.md section 5 item 6)
+
+What I was about to do
+Commit the Phase 4.G edit to `docs/MASTER_PLAN.md` -- one new strategy
+category `listing-short`, four outcome rows, a closed-phase header, and a
+line instructing future readers not to cite D2/D3's retirement as a verdict
+on trend-following. The edit itself is pre-authorized in the 2026-11-29
+megaloop prompt's AUTONOMY block ("add ONE new category `listing-short` to
+docs/MASTER_PLAN.md plus outcome rows") and is complete in the working tree.
+
+Why it stops here
+`.githooks/pre-commit:25` blocks any staged sacred path and offers exactly
+one bypass: `CLAUDE_HUMAN_OVERRIDE=1`, which its own message describes as
+"If this is a legitimate human commit". It does NOT implement
+`SACRED_OVERRIDE_FILES`, the scope-list mechanism
+`.claude/hooks/path-allowlist.py` honours and that CLAUDE.md documents as
+the pre-authorization path. So the PreToolUse layer let the pre-authorized
+EDIT through and the git layer will not let the COMMIT through, and the only
+flag available asserts something untrue -- that a human made this commit --
+in the audit trail of the file class whose entire purpose is an honest audit
+trail. I will not set it. Recorded as BK-0030 (high).
+
+This is distinct from the block above it: there, the authorization had no
+transport to the hook. Here the transport works at one layer and the other
+layer has no such concept at all.
+
+Recommendation
+Split so the non-tripwired part proceeds -- done. Everything else in STAGE 6
+is committed and pushed; the MASTER_PLAN.md edit is left in the working tree
+for one command:
+
+    CLAUDE_HUMAN_OVERRIDE=1 git commit -m "docs(4.G): MASTER_PLAN Phase 4.G outcome rows + listing-short category"
+    bash scripts/post_commit_sync.sh
+
+Separately, BK-0030 fix (a)+(b) -- teach the git hook SACRED_OVERRIDE_FILES
+via a parser shared with path-allowlist.py -- would stop this recurring.
+
+State
+Stages completed: 0, 1, 2, 3, 4, 5, 6 (6 complete bar this one commit)
+Last commit:      008e3d0 (STAGE 3), plus the STAGE 6 docs commit
+Harness:          pytest 664 passed / 6 skipped, eval/run_tier1.py 133/133
+=== END ===
