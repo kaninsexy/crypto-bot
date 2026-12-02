@@ -1,10 +1,40 @@
 # Bot Status
 
-Last updated: 2026-12-02 (Phase 4.G trend-ensemble + listing-short batch
+Last updated: 2026-12-03 (crypto follow-up loop: D5 BreadthDonchian20
+RETIRED on a measured 284 trades; D2 paper OBSERVATION started; BK-0031 and
+BK-0025 closed)
+Previously 2026-12-02 (Phase 4.G trend-ensemble + listing-short batch
 CLOSED, 0 of 4 passers, no holdout read)
 Previously 2026-09-02 (governance port from siamese-reconcile; Phase 4.F
 perp-structural batch pending)
 Supersedes the 2026-04-17 snapshot (preserved in git history).
+
+## Crypto follow-up loop (2026-12-03)
+
+Report: `docs/crypto_followup_2026-12_report.md`. **No holdout read.**
+
+| design | family | n | SR 1x | SR 2x | DSR | bar | economic | RC p | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| D5 BreadthDonchian20 | `trend-tsmom` | 284 | +0.9142 | +0.8849 | 0.5271 | 1.90 | fail (DD 78.3%, BTC B&H) | 0.486 | retire |
+
+D5 decomposition, 1x / 2x: net +41,139.55 / +36,207.45; price PnL
++82,587.53 / +79,652.81; funding −37,755.00 / −36,445.29; fees 3,692.99 /
+7,000.08. trials.log `ef28f00c…`. Pre-registration `a2a62c4`; code
+`1473239`. Measured, not untestable: the trade floor is cleared and CPCV
+ran 10 valid paths.
+
+**Paper OBSERVATION (observation-only, retired design D2, not a deployment
+candidate):** D2's rule on BTC/USDT and ETH/USDT as two single-symbol paper
+strategies (`scripts/paper_observe_d2.py`, state in
+`research/paper_observation_d2/`). First run 2026-12-02 18:04 UTC: both
+FLAT, no fills. Not scheduled; seven fidelity gaps in that folder's README
+(no funding, no daily rebalance, weight capped at 1.0, ...).
+
+Harness: BK-0031 closed (commit layer, push script and live bash hooks are
+Tier 1); BK-0025 closed (superseded-window Sharpes leave the V pool, still
+count in N; `apply_trial_gates` marks window drift). BK-0032 opened (no
+append-only supersession; the duplicate CryptoDualMomentum row is NOT
+tagged — HUMAN NEEDED).
 
 ## Phase 4.G — Trend-ensemble + listing-short batch (dev CPCV, 2026-12-02)
 

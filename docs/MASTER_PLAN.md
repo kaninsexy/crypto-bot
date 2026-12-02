@@ -62,9 +62,10 @@ timeframe, that name is per-strategy and per-experiment, never global.
 
 ## Phase status
 
-> **Current: Phase 4.G CLOSED 2026-12-02, 0 of 4 passers.** No batch is
-> open. The standing open question is narrow and named in Phase 4.G's exit
-> ramp; acting on it needs fresh per-variation justification, not a re-run.
+> **Current: Phase 4.G CLOSED 2026-12-02, 0 of 4 passers; its follow-up
+> D5 (2026-12-03) also retired, on a MEASURED 284 trades.** No batch is
+> open. Phase 4.G's narrow open question is now answered for this
+> substrate — see the follow-up outcome row under Phase 4.G.
 
 ### Phase 2c — Regime-Aware Kelly Wiring — COMPLETE (commit `4a51f0b`)
 
@@ -673,6 +674,28 @@ is narrow and specific: *does the 20-day Donchian breakout survive when
 run on enough symbols to clear the trade floor?* That is a new variation
 requiring fresh per-variation justification under the no-p-hacking rule,
 not a re-run, and it is NOT authorized by this batch's scope.
+
+**Follow-up 2026-12-03 — the open question, answered (outcome row).**
+Owner-authorized in the crypto follow-up loop of 2026-12-02 as ONE new
+design in the existing `trend-tsmom` family (no new category): D5
+`BreadthDonchian20`, D2's rule verbatim per coin on a monthly top-10
+USDT-perp universe, listing age >= 90 days. Pre-registered at `a2a62c4`
+(`research/breadth-donchian20-literature.md`) before any code; manifest
+entry appended, none edited. Report: `docs/crypto_followup_2026-12_report.md`.
+
+| design | n | SR 1x | SR 2x | DSR | economic | RC p | verdict |
+|---|---|---|---|---|---|---|---|
+| D5 BreadthDonchian20 | **284** | +0.9142 | +0.8849 | 0.5271 (N 14) | fail (drawdown 78.3%, BTC B&H) | 0.486 | **retire** |
+
+Gross/net at 1x: price +82,588, funding −37,755, fees 3,693, net +41,140.
+**The trade floor was cleared, so this is a MEASURED retire, not an
+untestable one**: breadth bought the trades, not the edge (SR fell from
+D2's +1.10 to +0.91, below BTC buy-and-hold's 1.00; CPCV block-local
+returns average about zero). Together with D1 this closes the narrow
+question for this substrate. No holdout read. D2/D3 stay retired as
+recorded and the 200-trade floor is unchanged (owner, 2026-12-02).
+A paper OBSERVATION of D2's rule (not a deployment) runs on the
+single-symbol path: `research/paper_observation_d2/`.
 
 #### Phase 4 (paper deploy) — applies only if Phase 4.C produces ≥1 deployable strategy
 

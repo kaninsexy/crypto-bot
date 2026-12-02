@@ -615,6 +615,45 @@ new listing and whose price converges to spot by expiry. A universe built
 by globbing the cache directory would have given D4 a structurally
 profitable short and called it listing decay (BK-0027).
 
+## Crypto follow-up outcomes (2026-12-03)
+
+Report: `docs/crypto_followup_2026-12_report.md`.
+
+### BreadthDonchian20 (D5) - RETIRE, measured on 284 trades
+
+`trend-tsmom`. D2's rule verbatim per coin - enter long when the close is
+>= the highest close of the prior 20 days, exit when it is <= the lowest
+close of the prior 10, long/flat, each position sized to 25% annualised
+vol from sigma_90, gross cap 2.0 - applied to the monthly top 10 USDT-M
+perps by 90-day median quote volume with listing age >= 90 days (a filter
+that fits inside a CPCV block, BK-0028). Universe from the coverage
+manifest, so delivery futures and BUSD perps are excluded (BK-0027).
+Pre-registered at `a2a62c4` (`research/breadth-donchian20-literature.md`)
+before any code; the only change from D2 is breadth.
+
+SR 1x **+0.9142**, 2x +0.8849, against a required **1.90**. DSR 0.5271
+(N 6 -> 14, lrv 1.014). Economic gate failed `drawdown_ok` (78.3%) and
+`beats_benchmark` (BTC buy-and-hold SR 1.002, Calmar 0.727 vs D5's 0.914
+and 0.644). Single-candidate Reality Check p 0.486. **284 trades** across
+42 symbols - the floor that made D2 untestable is cleared, so this retire
+is a measurement.
+
+Decomposition at 1x: price PnL **+82,587.53**, funding **−37,755.00**,
+fees 3,692.99, net +41,139.55. A long-only trend book on perps pays the
+crowd's funding hardest when it trends hardest; fees are negligible by
+comparison (2x costs: SR +0.885).
+
+Section-7 diagnostics: BTC+ETH 59.8% of trade PnL (ETH alone +22.2k);
+churn exits 7.4% of exits, so the trade count is not bookkeeping; gross cap
+bound 16.5% of days; top-5 trades 45.4% of trade PnL. CPCV path Sharpe mean
+−0.03 (p50 −0.62, p95 +2.34): block-local, there is nothing to find.
+
+**What it settles.** With D1 (949 trades, SR +0.46) and now D5 (284 trades,
+SR +0.91), the Donchian-breakout family on Binance UM daily has been
+measured at two breadths and fails both times on DSR, drawdown and the BTC
+benchmark. D2's +1.10 was a small-sample number that breadth did not
+reproduce. No holdout read.
+
 ## Summary
 
 ~44 designs tested end-to-end since Phase 3c (`docs/research_revival_2026-09.md`
