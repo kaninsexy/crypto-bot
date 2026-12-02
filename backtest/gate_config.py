@@ -81,7 +81,22 @@ MIN_NET_SHARPE_2X: float = 0.0          # new in v2, strict > 0
 #: buys the design the loosest available gate. A trial whose series is
 #: missing fails pre-flight.
 PER_BAR_SERIES_REQUIRED: bool = True
-PER_BAR_RETURNS_DIR: Path = Path("backtest/reports/per_bar_returns")
+
+
+def per_bar_returns_dir() -> Path:
+    """Where the per-bar series live, resolved from `per_bar_store`.
+
+    Deliberately NOT a constant duplicated here. `per_bar_store` owns the
+    path, and a second copy in this module would be a second source of
+    truth for one directory — the drift pattern that produced the two
+    disagreeing sacred lists in BK-0023. It is also read at CALL time, so
+    a test that redirects the store (`conftest._redirect_per_bar_store`)
+    redirects this check with it instead of having the gate look in the
+    real directory while the writer uses a temporary one.
+    """
+    from backtest import per_bar_store as _store
+
+    return Path(_store._PER_BAR_DIR)
 
 
 class GateError(RuntimeError):
@@ -103,7 +118,7 @@ def assert_per_bar_series_persisted(
 
     Returns the path on success so the caller can log it.
     """
-    d = PER_BAR_RETURNS_DIR if directory is None else Path(directory)
+    d = per_bar_returns_dir() if directory is None else Path(directory)
     path = d / f"{trial_id}.parquet"
     if not PER_BAR_SERIES_REQUIRED:
         return path
@@ -216,9 +231,17 @@ def evaluate_economic_gate(
     values behind them, so a report can state WHY a design failed rather
     than only that it did.
 
-    The benchmark criterion is skipped (recorded as ``None``) when no
-    benchmark series is supplied — skipped, never silently passed, so a
-    missing benchmark cannot be mistaken for a cleared criterion.
+    FAILS CLOSED. ``all_pass`` is False whenever ANY criterion is
+    undecided (``None``), not merely when a decided one is False.
+
+    The benchmark criterion is recorded as ``None`` when no benchmark
+    series is supplied. Until 2026-11-29 ``all_pass`` ignored such
+    criteria and was computed over the decided ones only, so a trial run
+    without a benchmark reported ``all_pass=True`` on an incomplete gate —
+    the gate reported a pass it had not actually applied. An undecided
+    criterion now blocks the pass, and the caller must either supply the
+    input or accept the failure. ``undecided`` names which ones, so the
+    failure is actionable rather than opaque.
     """
     crit: dict[str, Optional[bool]] = {
         "net_profit_positive": bool(net_profit_usdt > 0),
@@ -281,10 +304,14 @@ def evaluate_economic_gate(
         crit["beats_benchmark"] = None
         values["benchmark"] = None
 
-    decided = [v for v in crit.values() if v is not None]
+    undecided = [k for k, v in crit.items() if v is None]
+    # FAIL CLOSED: every criterion must be decided AND True.
+    all_pass = bool(crit) and not undecided and all(
+        v is True for v in crit.values()
+    )
     return {
         "criteria": crit,
         "values": values,
-        "all_pass": bool(decided) and all(decided),
-        "undecided": [k for k, v in crit.items() if v is None],
+        "all_pass": bool(all_pass),
+        "undecided": undecided,
     }

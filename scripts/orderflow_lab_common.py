@@ -81,6 +81,11 @@ from backtest.gate_config import (  # noqa: E402
     assert_per_bar_series_persisted,
 )
 from backtest.holdout import load_dev, load_manifest  # noqa: E402
+from backtest.trial_gates import (  # noqa: E402
+    STAGE_DEV,
+    apply_trial_gates,
+    assert_series_persisted,
+)
 from backtest.verdict import compute_verdict  # noqa: E402
 from data.orderflow_costs import (  # noqa: E402
     FEE_SOURCES,
@@ -502,10 +507,42 @@ def run_attempt(strategy_id: str, out_dir: Optional[Path] = None) -> dict:
                     "cpcv_error": str(err)}
 
     std, dbl = results[1.0], results[2.0]
+
+    # STAGE 0c: the verdict comes from the ONE shared gate, not from an
+    # ad-hoc all(...) over this script's own criteria dict. The benchmark is
+    # BTC buy-and-hold at this lab's own 15m timeframe, taken from the
+    # OFBTCUSDT signal frame over exactly the dev window.
+    from data.orderflow_frame import load_orderflow_signal_frame
+
+    btc = load_orderflow_signal_frame("OFBTCUSDT")
+    bench = btc["close"].loc[
+        (btc.index >= dev_df.index[0]) & (btc.index <= dev_df.index[-1])
+    ]
+    gate = apply_trial_gates(
+        strategy_id=strategy_id,
+        stage=STAGE_DEV,
+        sr_candidate=std["sharpe"],
+        per_bar_returns=std["block_returns"],
+        bars_per_year=bars_per_year_for_timeframe(entry["timeframe"]),
+        median_hold_bars=std["median_hold_bars"],
+        benchmark_close=bench,
+        strategy_equity=std["equity"],
+        net_profit_usdt=std["metrics"]["net_profit_usdt"],
+        profit_factor=std["metrics"]["profit_factor"],
+        n_trades=std["metrics"]["n_trades"],
+        max_dd_pct=std["metrics"]["max_drawdown_pct"],
+        sharpe_1x=std["net_sharpe"],
+        sharpe_2x=dbl["net_sharpe"],
+        cpcv_result=std["cpcv"],
+    )
     survives_both = (
         std["verdict"].verdict == "keep" and dbl["verdict"].verdict == "keep"
     )
-    dev_verdict = "keep" if survives_both else "retire"
+    dev_verdict = (
+        "keep" if (gate.all_pass_per_trial and survives_both) else "retire"
+    )
+    if gate.reasons:
+        print("  gate: " + " | ".join(gate.reasons))
 
     for tag, r in (("x1", std), ("x2", dbl)):
         m = r["metrics"]
@@ -545,7 +582,7 @@ def run_attempt(strategy_id: str, out_dir: Optional[Path] = None) -> dict:
         # BK-0022 rule 3: which null produced this row's DSR, and what the
         # old rule would have said, so the two stay comparable without a
         # trials.log schema change.
-        + dsr_notes_marker(std["dsr"]) + "."
+        + gate.notes_marker + "."
     )
 
     event = {
@@ -586,7 +623,7 @@ def run_attempt(strategy_id: str, out_dir: Optional[Path] = None) -> dict:
     # Item 1 (2026-11-29): the per-bar series must actually be on disk.
     # lrv_ratio=1.0 is the FLOOR, so a missing series would silently buy
     # this design the loosest available gate.
-    assert_per_bar_series_persisted(event["trial_id"])
+    assert_series_persisted(event["trial_id"])
     print(f"  trial row {event['trial_id']} params_hash={event['params_hash']}")
 
     summary = {
@@ -595,6 +632,16 @@ def run_attempt(strategy_id: str, out_dir: Optional[Path] = None) -> dict:
         "symbol": entry["symbol"],
         "dev_verdict": dev_verdict,
         "survives_both_costs": survives_both,
+        "gate": {
+            "all_pass_per_trial": gate.all_pass_per_trial,
+            "dsr_pass": gate.dsr_pass,
+            "economic_pass": gate.economic_pass,
+            "n_family": gate.n_family, "n_used": gate.n_used,
+            "lrv_ratio": gate.dsr.lrv_ratio,
+            "median_hold_bars": gate.median_hold_bars,
+            "reasons": list(gate.reasons),
+            "criteria": gate.economic["criteria"],
+        },
         "trial_id": event["trial_id"],
         "x1": {
             "sharpe": std["sharpe"], "dsr": float(std["dsr"].dsr),

@@ -46,6 +46,11 @@ from backtest.dsr import (  # noqa: E402
     deflated_sharpe,
     dsr_notes_marker,
 )
+from backtest.trial_gates import (  # noqa: E402
+    STAGE_FINAL_GATE,
+    apply_trial_gates,
+    assert_series_persisted,
+)
 from backtest.verdict import compute_verdict  # noqa: E402
 from data.orderflow_costs import MIN_SLIPPAGE_TICKS, TICK_SIZE  # noqa: E402
 from data.orderflow_frame import base_symbol  # noqa: E402
@@ -61,6 +66,14 @@ from scripts.orderflow_lab_common import (  # noqa: E402
     quiet_logs,
 )
 from scripts.run_orderflow_lab import _criteria  # noqa: E402
+
+
+def _median_hold_bars_holdout(trades: list, timeframe: str) -> int:
+    """Median holding time in BARS, for the Bartlett lag. 0 when unknown,
+    which leaves the 48-bar floor in charge rather than shrinking the lag."""
+    from scripts.orderflow_lab_common import _median_hold_bars
+
+    return _median_hold_bars(trades, timeframe)
 
 
 def _latest_full_cpcv(strategy_id: str) -> dict | None:
@@ -168,7 +181,33 @@ def run_one(strategy_id: str, out_dir: Path) -> dict:
         float(verdict.dsr) if not math.isnan(verdict.dsr) else float("nan")
     )
 
-    c1 = _criteria(std["metrics"])
+    # STAGE 0c: one shared gate, benchmark REQUIRED. BTC buy-and-hold at
+    # this lab's 15m timeframe, over exactly the holdout window.
+    from data.orderflow_frame import load_orderflow_signal_frame
+
+    btc = load_orderflow_signal_frame("OFBTCUSDT")
+    bench = btc["close"].loc[
+        (btc.index >= holdout_df.index[0]) & (btc.index <= holdout_df.index[-1])
+    ]
+    from backtest.gate_config import annualised_sharpe
+
+    gate = apply_trial_gates(
+        strategy_id=strategy_id,
+        stage=STAGE_FINAL_GATE,
+        sr_candidate=float(res.metrics.sharpe_ratio),
+        per_bar_returns=returns,
+        bars_per_year=bpy,
+        median_hold_bars=_median_hold_bars_holdout(res.trade_history, timeframe),
+        benchmark_close=bench,
+        strategy_equity=res.equity_curve,
+        net_profit_usdt=std["metrics"]["net_profit_usdt"],
+        profit_factor=std["metrics"]["profit_factor"],
+        n_trades=std["metrics"]["n_trades"],
+        max_dd_pct=std["metrics"]["max_drawdown_pct"],
+        sharpe_1x=annualised_sharpe(res.equity_curve, bpy),
+        sharpe_2x=annualised_sharpe(per_cost[2.0]["result"].equity_curve, bpy),
+    )
+    c1 = dict(gate.economic["criteria"])
     c2 = _criteria(per_cost[2.0]["metrics"])
 
     event = {
@@ -209,7 +248,8 @@ def run_one(strategy_id: str, out_dir: Path) -> dict:
             "research/orderflow_lab_power_preflight.json and BK-0022), so "
             "dsr_holdout is forensic here, not the gate. "
             # BK-0022 rule 3.
-            + dsr_notes_marker(_dsr_for_marker)
+            + gate.notes_marker
+            + (" GATE: " + "; ".join(gate.reasons) if gate.reasons else "")
         ),
     }
     per_bar = res.equity_curve.pct_change().dropna()
@@ -222,16 +262,22 @@ def run_one(strategy_id: str, out_dir: Path) -> dict:
         per_bar_index=per_bar.index,
     )
 
+    assert_series_persisted(event["trial_id"])
     summary = {
         "strategy_id": strategy_id,
         "trial_id": event["trial_id"],
         "verdict": verdict.verdict,
         "sharpe": float(res.metrics.sharpe_ratio),
         "dsr_holdout": dsr_holdout,
+        "gate": {
+            "all_pass_per_trial": gate.all_pass_per_trial,
+            "dsr_pass": gate.dsr_pass, "economic_pass": gate.economic_pass,
+            "reasons": list(gate.reasons),
+        },
         "x1": {**std["metrics"], "criteria": c1,
-               "all_pass": all(c1.values()), "funding": std["funding"]},
+               "all_pass": gate.economic_pass, "funding": std["funding"]},
         "x2": {**per_cost[2.0]["metrics"], "criteria": c2,
-               "all_pass": all(c2.values())},
+               "all_pass": bool(c2.get("_all_pass"))},
         "holdout_rows": int(len(holdout_df)),
     }
     out_dir.mkdir(parents=True, exist_ok=True)

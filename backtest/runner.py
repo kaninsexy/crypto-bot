@@ -61,6 +61,10 @@ from backtest.dsr import (
     dsr_notes_marker,
 )
 from backtest import families as _families
+from backtest.trial_gates import STAGE_FINAL_GATE as _STAGE_FINAL_GATE
+from backtest.trial_gates import apply_trial_gates as _apply_trial_gates
+from backtest.trial_gates import assert_series_persisted as _assert_series_persisted
+from backtest.trial_gates import btc_benchmark_close as _btc_benchmark_close
 from backtest.verdict import compute_verdict, VerdictResult
 from rescue.policy import RESCUE_TRIAL_BUDGET
 
@@ -679,6 +683,36 @@ def _split_holdout_multi_symbol(
     return universe_dfs[primary_symbol], universe_dfs
 
 
+def _median_hold_bars_from_trades(trades: list, index) -> int:
+    """Median holding time in BARS of this frame's own spacing.
+
+    Returns 0 when it cannot be measured, which leaves the 48-bar Bartlett
+    floor in charge rather than silently shrinking the lag.
+    """
+    import pandas as _pd
+
+    if not trades or len(index) < 2:
+        return 0
+    step_h = (index[1] - index[0]).total_seconds() / 3600.0
+    if step_h <= 0:
+        return 0
+    spans = []
+    for t in trades:
+        try:
+            e = _pd.Timestamp(t.entry_time)
+            x = _pd.Timestamp(t.exit_time)
+        except Exception:  # noqa: BLE001
+            continue
+        if _pd.isna(e) or _pd.isna(x) or x < e:
+            continue
+        spans.append((x - e).total_seconds() / 3600.0 / step_h)
+    if not spans:
+        return 0
+    import numpy as _np
+
+    return int(max(1, round(float(_np.median(spans)))))
+
+
 def _run_strategy_final_gate(
     strategy_id: str,
     timeframe: str,
@@ -746,6 +780,28 @@ def _run_strategy_final_gate(
         universe_dfs=universe_dfs,
     )
 
+    # STAGE 0c (2026-11-29): the economic gate requires a 2x-cost Sharpe,
+    # and this path never measured one. Re-run the SAME already-loaded
+    # holdout frame with the simulator's fee globals doubled — no second
+    # holdout read, so no tripwire — and restore them afterwards. Phase 4.E
+    # established this set/restore mechanism for fees.
+    import paper_trading.simulator as _sim_mod
+
+    _orig_fee_market, _orig_fee_limit = _sim_mod.FEE_MARKET, _sim_mod.FEE_LIMIT
+    try:
+        _sim_mod.FEE_MARKET = _orig_fee_market * 2.0
+        _sim_mod.FEE_LIMIT = _orig_fee_limit * 2.0
+        result_2x = BacktestEngine(
+            initial_balance=balance, warm_up_candles=WARM_UP, verbose=False,
+        ).run(
+            primary_df,
+            make_strategies(timeframe)[strategy_id],
+            period_label=f"final_gate-{strategy_id}-x2",
+            universe_dfs=universe_dfs,
+        )
+    finally:
+        _sim_mod.FEE_MARKET, _sim_mod.FEE_LIMIT = _orig_fee_market, _orig_fee_limit
+
     # Returns + verdict.  primary_df is the OHLCV frame for the
     # baseline comparison (strategy's primary symbol over the same
     # holdout window).
@@ -789,6 +845,38 @@ def _run_strategy_final_gate(
     else:
         dsr_holdout_value = float("nan")
 
+    # STAGE 0c: apply the one shared gate. The benchmark is BTC
+    # buy-and-hold over the SAME holdout window; it reads BTC's price, not
+    # the strategy's gated series, so the single audited holdout read above
+    # remains the only one.
+    _bench = _btc_benchmark_close(
+        primary_df.index[0], primary_df.index[-1] + (
+            primary_df.index[-1] - primary_df.index[-2]
+        ),
+        timeframe=timeframe,
+        substrate="okx",
+    )
+    _gate_result = _apply_trial_gates(
+        strategy_id=strategy_id,
+        stage=_STAGE_FINAL_GATE,
+        sr_candidate=float(result.metrics.sharpe_ratio),
+        per_bar_returns=returns,
+        bars_per_year=bars_per_year,
+        median_hold_bars=_median_hold_bars_from_trades(
+            result.trade_history, primary_df.index
+        ),
+        benchmark_close=_bench,
+        strategy_equity=result.equity_curve,
+        net_profit_usdt=float(
+            result.equity_curve.iloc[-1] - result.equity_curve.iloc[0]
+        ),
+        profit_factor=float(result.metrics.profit_factor),
+        n_trades=int(result.metrics.total_trades),
+        max_dd_pct=float(result.metrics.max_drawdown_pct),
+        sharpe_1x=float(result.metrics.sharpe_ratio),
+        sharpe_2x=float(result_2x.metrics.sharpe_ratio),
+    )
+
     # Build schema-v2 final_gate event.  cpcv block + dsr_validation
     # are inherited from the prior dev-window full_cpcv run.
     event = {
@@ -819,18 +907,11 @@ def _run_strategy_final_gate(
         "mintrl_required_at_eval": verdict.mintrl_required_at_eval,
         "baseline_sharpe_at_eval": verdict.baseline_sharpe_at_eval,
         "total_trades": int(result.metrics.total_trades),
-        # BK-0022 rule 3: which null produced this row's DSR. Built from a
-        # DSRResult computed with the SAME inputs compute_verdict used, so
-        # the marker cannot describe a different computation.
-        "notes": dsr_notes_marker(
-            deflated_sharpe(
-                sr_candidate=float(result.metrics.sharpe_ratio),
-                returns=returns,
-                n_trials=n_trials,
-                bars_per_year=bars_per_year,
-                sr_var_trials=fam_stats.sr_var,
-                n_family=n_family,
-            )
+        # STAGE 0c: the ONE shared gate produces the marker and the
+        # economic verdict, so this path cannot drift from the others.
+        "notes": _gate_result.notes_marker + (
+            " GATE: " + "; ".join(_gate_result.reasons)
+            if _gate_result.reasons else ""
         ),
     }
     # Per-bar persistence (gate spec v2): the audit's S4 holdout
@@ -845,6 +926,7 @@ def _run_strategy_final_gate(
         per_bar_index=_per_bar_series.index,
     )
 
+    _assert_series_persisted(event["trial_id"])
     return result, verdict
 
 
