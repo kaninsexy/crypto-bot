@@ -31,10 +31,10 @@ Verified facts the prompt relies on (checked 2026-09-02):
   is referenced by 5 agents but does not exist; HEAD 1b6005a, 13 commits
   unpushed.
 
-Launch from `C:\crypto-bot` in Git Bash:
+Launch from `J:\crypto-bot` in Git Bash:
 
 ```bash
-cd /c/crypto-bot && SACRED_OVERRIDE_FILES="CLAUDE.md,.claude/rules/backtest.md,.claude/rules/communication.md,.claude/rules/prompts.md,.claude/settings.json,.claude/hooks,docs/MASTER_PLAN.md,docs/architecture.md,docs/validation_framework.md,docs/handoff_template.md,backtest/holdout_manifest.json,backtest/holdout.py" CLAUDE_HUMAN_OVERRIDE=1 claude --model opus
+cd /j/crypto-bot && SACRED_OVERRIDE_FILES="CLAUDE.md,.claude/rules/backtest.md,.claude/rules/communication.md,.claude/rules/prompts.md,.claude/settings.json,.claude/hooks,docs/MASTER_PLAN.md,docs/architecture.md,docs/validation_framework.md,docs/handoff_template.md,backtest/holdout_manifest.json,backtest/holdout.py" CLAUDE_HUMAN_OVERRIDE=1 claude --model opus
 ```
 
 Model: **Opus**. Expected wall-clock 4–8 h. Non-monitor.

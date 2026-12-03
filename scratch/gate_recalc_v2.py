@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-ROOT = r"C:\crypto-bot"
+ROOT = r"J:\crypto-bot"
 TRIALS = ROOT + r"\backtest\trials.log"
 MANIFEST = ROOT + r"\backtest\holdout_manifest.json"
 EULER = 0.5772156649015329

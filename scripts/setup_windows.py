@@ -32,7 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REQUIREMENTS = ROOT / "requirements.txt"
 TASK_NAME = r"\CryptoBotTrialQueue"
-RUN_SCHEDULED_PS1 = r"C:\crypto-bot\scripts\run_scheduled.ps1"
+RUN_SCHEDULED_PS1 = r"J:\crypto-bot\scripts\run_scheduled.ps1"
 
 # (var_name, optional, note)
 REQUIRED_VARS = [
@@ -88,7 +88,7 @@ def _print_task_scheduler_instructions() -> None:
     print("     Program/script: powershell.exe")
     print("     Add arguments:  -ExecutionPolicy Bypass -File "
           + RUN_SCHEDULED_PS1)
-    print("     Start in:       C:\\crypto-bot")
+    print("     Start in:       J:\\crypto-bot")
     print("6. Click OK to save the action")
     print()
     print("=== Task Scheduler: enable wake-to-run ===")

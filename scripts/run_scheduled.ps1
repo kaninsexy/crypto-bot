@@ -24,7 +24,7 @@ Set-Location -Path $RepoRoot
 
 # --- 0. Kill switch (early-exit before any work) --------------------
 # 2026-05-09: Phase 4 crypto grinding paused per Kanin -- pivot to
-# Phase 6 (IBKR equities). Touch C:\crypto-bot\.cron-pause to stop
+# Phase 6 (IBKR equities). Touch J:\crypto-bot\.cron-pause to stop
 # cron from running any LLM-spending work. Remove the file to
 # resume. Reversible without touching Task Scheduler.
 $PauseFile = Join-Path $RepoRoot ".cron-pause"

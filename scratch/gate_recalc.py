@@ -26,7 +26,7 @@ import math
 import statistics
 from scipy import stats
 
-TRIALS = r"C:\crypto-bot\backtest\trials.log"
+TRIALS = r"J:\crypto-bot\backtest\trials.log"
 EULER = 0.5772156649015329
 
 

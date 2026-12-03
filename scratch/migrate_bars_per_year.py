@@ -14,7 +14,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(r"C:\crypto-bot")
+ROOT = Path(r"J:\crypto-bot")
 MANIFEST = json.loads(
     (ROOT / "backtest" / "holdout_manifest.json").read_text(encoding="utf-8")
 )

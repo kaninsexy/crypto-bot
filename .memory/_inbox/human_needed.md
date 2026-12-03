@@ -52,7 +52,7 @@ Relaunch and continue — nothing here is a design question. Run the launch line
 from `docs/megaloop_prompt_2026-09-02.md`, adding `schemas/` to the scope
 (S1.2 made `schemas/*.schema.json` Tier 1, which the AUTONOMY list predates):
 
-    cd /c/crypto-bot && SACRED_OVERRIDE_FILES="CLAUDE.md,.claude/rules/,.claude/hooks/,.claude/settings.json,schemas/,docs/MASTER_PLAN.md,docs/architecture.md,docs/validation_framework.md,docs/handoff_template.md,backtest/holdout_manifest.json,backtest/holdout.py" CLAUDE_HUMAN_OVERRIDE=1 claude --model opus
+    cd /j/crypto-bot && SACRED_OVERRIDE_FILES="CLAUDE.md,.claude/rules/,.claude/hooks/,.claude/settings.json,schemas/,docs/MASTER_PLAN.md,docs/architecture.md,docs/validation_framework.md,docs/handoff_template.md,backtest/holdout_manifest.json,backtest/holdout.py" CLAUDE_HUMAN_OVERRIDE=1 claude --model opus
 
 Note the TRAILING SLASHES on the directory entries — `.claude/hooks` without
 one authorises nothing under exact-match semantics. (I did add a

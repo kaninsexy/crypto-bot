@@ -1,12 +1,12 @@
 <#
 scripts/setup_scheduled_tasks.ps1 -- create, list, pause or remove the crypto-bot
-Windows scheduled tasks. Same pattern as C:\ibkr-bot\scripts\setup_scheduled_tasks.ps1.
+Windows scheduled tasks. Same pattern as J:\ibkr-bot\scripts\setup_scheduled_tasks.ps1.
 
-  powershell -NoProfile -ExecutionPolicy Bypass -File C:\crypto-bot\scripts\setup_scheduled_tasks.ps1            # create / update
-  powershell -NoProfile -ExecutionPolicy Bypass -File C:\crypto-bot\scripts\setup_scheduled_tasks.ps1 -List      # show
-  powershell -NoProfile -ExecutionPolicy Bypass -File C:\crypto-bot\scripts\setup_scheduled_tasks.ps1 -Disable   # pause all
-  powershell -NoProfile -ExecutionPolicy Bypass -File C:\crypto-bot\scripts\setup_scheduled_tasks.ps1 -Enable    # resume all
-  powershell -NoProfile -ExecutionPolicy Bypass -File C:\crypto-bot\scripts\setup_scheduled_tasks.ps1 -Remove    # delete all
+  powershell -NoProfile -ExecutionPolicy Bypass -File J:\crypto-bot\scripts\setup_scheduled_tasks.ps1            # create / update
+  powershell -NoProfile -ExecutionPolicy Bypass -File J:\crypto-bot\scripts\setup_scheduled_tasks.ps1 -List      # show
+  powershell -NoProfile -ExecutionPolicy Bypass -File J:\crypto-bot\scripts\setup_scheduled_tasks.ps1 -Disable   # pause all
+  powershell -NoProfile -ExecutionPolicy Bypass -File J:\crypto-bot\scripts\setup_scheduled_tasks.ps1 -Enable    # resume all
+  powershell -NoProfile -ExecutionPolicy Bypass -File J:\crypto-bot\scripts\setup_scheduled_tasks.ps1 -Remove    # delete all
 
 Tasks (folder \crypto-bot\ in Task Scheduler; times are this PC's local time = Asia/Bangkok):
   D2 paper observation   every day 07:30 (= 00:30 UTC, 30 min after the daily close)
@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Continue'
 $Folder = '\crypto-bot\'
 $Label = 'observation-only, retired design D2, not a deployment candidate'
 $Tasks = @(
-    @{ Name = 'D2 paper observation'; Script = 'C:\crypto-bot\scripts\run_paper_observe_d2.ps1';
+    @{ Name = 'D2 paper observation'; Script = 'J:\crypto-bot\scripts\run_paper_observe_d2.ps1';
        Args = @('/SC', 'DAILY', '/ST', '07:30');
        Description = "$Label. Daily paper observation of retired design D2 (BTCUSDT, ETHUSDT) after the UTC daily close; funding line per record; monthly line to docs/bot_status.md." }
 )

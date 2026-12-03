@@ -256,7 +256,7 @@ evidence. It should not run any trial.
 ## 6. Paste-ready prompt for the next chat session
 
 Copy everything between the fences into a fresh chat (claude.ai project
-with the crypto-bot knowledge, or Cowork on C:\crypto-bot). Regenerate
+with the crypto-bot knowledge, or Cowork on J:\crypto-bot). Regenerate
 repomix first (see SYNC CHECKLIST) or the chat will read May-9 state.
 
 ```
@@ -439,7 +439,7 @@ Mac-side `backtest/trials.log` (pre-2026-05-05 rows) — not on this machine.
 ### PROJECT-KNOWLEDGE SYNC CHECKLIST (run before opening the new chat)
 
 ```bash
-cd /c/crypto-bot && git log -3 --oneline && git status --short | grep -v "^ M" \
+cd /j/crypto-bot && git log -3 --oneline && git status --short | grep -v "^ M" \
 && git rev-list --count origin/main..main \
 && repomix && ls -la repomix-output.xml \
 && wc -l backtest/trials.log && python -c "import json;print(len(json.load(open('backtest/holdout_manifest.json'))))"
