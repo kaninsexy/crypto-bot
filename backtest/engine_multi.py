@@ -303,11 +303,17 @@ def run_engine_multi(
         f"final_cash=${cash:,.2f}"
     )
 
+    # BK-0033: bars 0..lookback_days (i + 1 < min_history_bars) are recorded as flat
+    # cash before any signal can exist; mark the last of them for the CPCV trim.
+    warm = [t for k, t in enumerate(common_idx) if k + 1 < min_history_bars and t in equity_series.index]
+    warmup_end_ts = warm[-1] if warm else None
+
     return BacktestResult(
         metrics=metrics,
         equity_curve=equity_series,
         trade_history=trade_history,
         period_label=period_label,
+        warmup_end_ts=warmup_end_ts,
     )
 
 

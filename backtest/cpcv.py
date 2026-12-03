@@ -86,6 +86,7 @@ from backtest.cpcv_common import (
     _MIN_BLOCK_CANDLES,
     _MIN_EVENTS_PER_BLOCK,
     _apply_purge_embargo,
+    equity_returns,
     _infer_candle_hours,
     _sharpe_from_returns,
     _split_blocks,
@@ -346,11 +347,15 @@ def run_cpcv(
             block_returns.append(np.array([], dtype=float))
             continue
 
-        rets = _block_returns_from_result(r)
+        # BK-0033: with exclude_warmup (default) the engine's leading flat
+        # warm-up bars leave the series and purge/embargo trim, not zero.
+        rets = (equity_returns(r, exclude_warmup=True) if config.exclude_warmup
+                else _block_returns_from_result(r))
         rets = _apply_purge_embargo(
             rets,
             config.purge_periods,
             config.embargo_periods,
+            trim=config.exclude_warmup,
         )
         block_sharpes.append(_sharpe_from_returns(rets, candle_duration_h))
         block_returns.append(rets)

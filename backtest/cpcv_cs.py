@@ -39,6 +39,13 @@ Unchanged. Each block's `result.equity_curve.pct_change().dropna()` feeds
 `cpcv_common._sharpe_from_returns` after `_apply_purge_embargo`, exactly as
 in the three existing runners, and the returned `CPCVResult` is the shape
 `backtest.dsr.dsr_from_cpcv_result` already consumes.
+
+BK-0033 (2026-12-03): with `CPCVConfig.exclude_warmup` (default True) the
+block's leading returns inside the declared `strategy_warmup_candles` are
+removed before Sharpe/DSR — at most `warmup - 1` of them and only while
+they are exactly zero, so no real observation is dropped — and
+purge/embargo trim instead of zeroing. `exclude_warmup=False` reproduces
+every row written before 2026-12-03 (the D1-D5 megaloop rows).
 """
 
 from __future__ import annotations
@@ -62,6 +69,7 @@ from backtest.cpcv_common import (
     _sharpe_from_returns,
     compute_effective_n_blocks,
     summarize,
+    trim_declared_warmup,
 )
 from backtest.engine_cs import (
     DEFAULT_INITIAL_BALANCE,
@@ -262,8 +270,14 @@ def run_cpcv_cs(
             block_returns.append(np.array([], dtype=float))
             continue
         rets = eq.pct_change().dropna().to_numpy(dtype=float)
+        if config.exclude_warmup:
+            # BK-0033: engine_cs has no engine-level warm-up (the strategy
+            # just returns no weights), so the DECLARED warm-up is the
+            # marker; only its leading exactly-flat returns are removed.
+            rets = trim_declared_warmup(rets, config.strategy_warmup_candles)
         rets = _apply_purge_embargo(
-            rets, config.purge_periods, config.embargo_periods)
+            rets, config.purge_periods, config.embargo_periods,
+            trim=config.exclude_warmup)
         if rets.size < 2:
             block_sharpes.append(float("nan"))
             block_returns.append(np.array([], dtype=float))

@@ -156,6 +156,16 @@ class CPCVConfig:
         default=None, compare=False, repr=False,
     )
 
+    # BK-0033 (2026-12-03, forward-only; ported from ibkr-bot 5d65033).
+    # When True (the default for every run from 2026-12-03 on), a block's
+    # return series excludes its leading WARM-UP bars — bars whose equity
+    # was recorded flat because the strategy could not yet produce a
+    # signal — and purge / embargo TRIM their bars instead of zeroing them.
+    # A zero return that is not a real observation shrinks the block's
+    # mean and std, distorts its Sharpe, and inflates the DSR sample T.
+    # Set False to reproduce rows written before 2026-12-03 bit for bit.
+    exclude_warmup: bool = True
+
     def validate(self) -> None:
         """Raise ValueError if any field is out of its admissible range."""
         if self.block_mode not in ("calendar", "event"):
@@ -479,14 +489,59 @@ def _sharpe_from_returns(
     return ann_return_pct / vol_pct
 
 
+def equity_returns(result: Any, exclude_warmup: bool = False) -> np.ndarray:
+    """Per-bar returns of a BacktestResult's equity curve (BK-0033).
+
+    With `exclude_warmup` the curve starts at `result.warmup_end_ts` (the
+    last flat warm-up bar is the base of the first real return), so no
+    warm-up bar enters as a zero return.  Without it, or when the result
+    carries no `warmup_end_ts`, this is exactly the pre-2026-12-03
+    `equity_curve.pct_change().dropna()`.
+    """
+    eq = result.equity_curve
+    if eq is None or eq.empty or len(eq) < 2:
+        return np.array([], dtype=float)
+    w = getattr(result, "warmup_end_ts", None)
+    if exclude_warmup and w is not None:
+        eq = eq.loc[eq.index >= w]
+        if len(eq) < 2:
+            return np.array([], dtype=float)
+    return eq.pct_change().dropna().values.astype(float)
+
+
+def trim_declared_warmup(returns: np.ndarray, warmup_candles: int) -> np.ndarray:
+    """Drop a block's leading warm-up returns for engines that do not mark
+    warm-up themselves (`engine_cs`, BK-0033).
+
+    A block of `warmup_candles` declared warm-up bars contributes
+    `warmup_candles - 1` returns between two warm-up bars; those are the
+    candidates.  Only the LEADING run of exactly-zero returns is ever
+    removed, so a strategy that trades inside its declared warm-up loses
+    no real observation: the cut is `min(warmup_candles - 1, leading
+    zero run)`.
+    """
+    if returns.size == 0 or warmup_candles <= 1:
+        return returns.copy()
+    cap = min(int(warmup_candles) - 1, returns.size)
+    nz = np.flatnonzero(returns[:cap] != 0.0)
+    cut = int(nz[0]) if nz.size else cap
+    return returns[cut:].copy()
+
+
 def _apply_purge_embargo(
     returns: np.ndarray,
     purge: int,
     embargo: int,
+    trim: bool = False,
 ) -> np.ndarray:
     """Return a copy of `returns` with the first `purge` and last
-    `embargo` entries zeroed.  No-op if both are 0 or input is empty.
+    `embargo` entries zeroed (trim=False, the pre-2026-12-03 rule) or
+    removed (trim=True, BK-0033).  No-op if both are 0 or input is empty.
     """
+    if trim and returns.size > 0 and (purge > 0 or embargo > 0):
+        lo = min(purge, returns.size)
+        hi = returns.size - min(embargo, returns.size)
+        return returns[lo:hi].copy() if hi > lo else np.array([], dtype=float)
     if returns.size == 0 or (purge == 0 and embargo == 0):
         return returns.copy() if returns.size > 0 else returns
     out = returns.copy()

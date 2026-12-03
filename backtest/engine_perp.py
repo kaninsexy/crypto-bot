@@ -159,6 +159,7 @@ def run_perp(
     )
 
     equity_curve: dict[pd.Timestamp, float] = {}
+    warm_ts: set = set()                     # BK-0033: bars recorded while warming up
 
     for i in range(warm_up_candles, len(common_idx)):
         ts = common_idx[i]
@@ -198,6 +199,7 @@ def run_perp(
             logger.debug(
                 f"[BacktestPerp] Warm-up skip at candle {i}: {exc}"
             )
+            warm_ts.add(ts)
             equity_curve[ts] = sim.get_equity(perp_close)
             continue
 
@@ -237,6 +239,11 @@ def run_perp(
         equity_curve[last_ts] = sim.get_equity(perp_last)
 
     equity_series = pd.Series(equity_curve)
+    warmup_end_ts = None
+    for _t in equity_series.index:           # the LEADING run of warm-up bars only
+        if _t not in warm_ts:
+            break
+        warmup_end_ts = _t
     metrics = _compute_metrics(
         equity_series=equity_series,
         trade_history=sim.trade_history,
@@ -262,6 +269,7 @@ def run_perp(
         equity_curve=equity_series,
         trade_history=sim.trade_history,
         period_label=period_label,
+        warmup_end_ts=warmup_end_ts,
     )
 
 

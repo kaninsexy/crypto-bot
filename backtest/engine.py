@@ -120,6 +120,10 @@ class BacktestResult:
     equity_curve: pd.Series                  # datetime → USDT equity
     trade_history: list = field(default_factory=list)
     period_label: str = "full"               # "in-sample" | "out-of-sample" | "full"
+    # BK-0033 (2026-12-03, additive): timestamp of the LAST leading warm-up bar whose
+    # equity was recorded flat (strategy could not yet produce a signal). None when
+    # the run had no such bars. CPCV drops the returns up to this bar (forward-only).
+    warmup_end_ts: object = None
 
 
 # ── Engine ──────────────────────────────────────────────────────────────────
@@ -218,6 +222,7 @@ class BacktestEngine:
 
         equity_curve: dict = {}
         signals_fired: list[dict] = []
+        warm_ts: set = set()                 # BK-0033: bars recorded while still warming up
 
         is_multi_symbol = (
             universe_dfs is not None
@@ -237,6 +242,7 @@ class BacktestEngine:
 
         for i in range(self.warm_up_candles, len(df)):
             df_slice = df.iloc[: i + 1]  # fallback slice — strategy's primary symbol
+            warm_bar = False
 
             # ── 1. Feed universe data to multi-symbol strategies ────────────
             if is_multi_symbol:
@@ -289,6 +295,7 @@ class BacktestEngine:
                     # fire here because generate_signal returns HOLD when
                     # _universe_returns is empty (see dual_momentum.py path 2).
                     active_symbol = strategy.symbol
+                    warm_bar = True
             else:
                 active_symbol = strategy.symbol
 
@@ -305,6 +312,8 @@ class BacktestEngine:
             active_high   = float(active_candle["high"])
             active_low    = float(active_candle["low"])
             ts            = active_df_slice.index[-1]
+            if warm_bar:
+                warm_ts.add(ts)
 
             # ── 4. Generate signal using the ACTIVE symbol's df ─────────────
             try:
@@ -312,6 +321,7 @@ class BacktestEngine:
             except ValueError as e:
                 # Happens right at warm-up boundary — skip quietly
                 logger.debug(f"[Backtest] Warm-up skip at candle {i}: {e}")
+                warm_ts.add(ts)
                 equity_curve[ts] = sim.get_equity(active_close)
                 continue
 
@@ -417,6 +427,11 @@ class BacktestEngine:
                 equity_curve[last_ts] = sim.get_equity(last_price)
 
         equity_series = pd.Series(equity_curve)
+        warmup_end_ts = None
+        for _t in equity_series.index:          # the LEADING run of warm-up bars only
+            if _t not in warm_ts:
+                break
+            warmup_end_ts = _t
 
         metrics = self._compute_metrics(
             equity_series=equity_series,
@@ -442,6 +457,7 @@ class BacktestEngine:
             equity_curve=equity_series,
             trade_history=sim.trade_history,
             period_label=period_label,
+            warmup_end_ts=warmup_end_ts,
         )
 
     # ── Slippage ────────────────────────────────────────────────────────────

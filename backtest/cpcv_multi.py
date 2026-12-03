@@ -57,6 +57,7 @@ from backtest.cpcv_common import (
     _MIN_BLOCK_CANDLES,
     _MIN_EVENTS_PER_BLOCK,
     _apply_purge_embargo,
+    equity_returns,
     _infer_candle_hours,
     _sharpe_from_returns,
     compute_effective_n_blocks,
@@ -216,9 +217,10 @@ def run_cpcv_multi(
             block_sharpes.append(float("nan"))
             block_returns.append(np.array([], dtype=float))
             continue
-        rets = eq.pct_change().dropna().values.astype(float)
+        rets = equity_returns(result, exclude_warmup=config.exclude_warmup)
         rets = _apply_purge_embargo(
             rets, config.purge_periods, config.embargo_periods,
+            trim=config.exclude_warmup,
         )
         block_sharpes.append(_sharpe_from_returns(rets, candle_duration_h))
         block_returns.append(rets)
