@@ -6,5 +6,10 @@
   "compounded_profit": 0.0,
   "candle_count": 0,
   "position": null,
-  "trade_history": []
+  "trade_history": [],
+  "funding": {
+    "last_check_utc": "2026-12-03T04:28:24.273225+00:00",
+    "cum_usdt": 0.0,
+    "n_settlements": 1
+  }
 }
